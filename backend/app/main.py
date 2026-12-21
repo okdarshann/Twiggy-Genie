@@ -3,10 +3,12 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from pathlib import Path
+
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api import auth, cart, orders, profile, restaurants
+from app.api import agent, auth, cart, orders, profile, restaurants
 from app.api.dependencies import DbSession
 from app.core.config import get_commerce_settings, get_settings
 from app.database.session import check_database
@@ -55,7 +57,15 @@ def create_app() -> FastAPI:
     app.include_router(restaurants.router)
     app.include_router(cart.router)
     app.include_router(orders.router)
+    app.include_router(agent.router)
     mcp.install(app)  # POST /mcp
+
+    @app.get("/genie", include_in_schema=False)
+    def genie() -> FileResponse:
+        return FileResponse(Path(__file__).resolve().parents[2] / "apps/web/index.html",
+                            headers={"Content-Security-Policy": "default-src 'self'; "
+                                     "script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+                                     "connect-src 'self'; frame-ancestors 'none'"})
     return app
 
 

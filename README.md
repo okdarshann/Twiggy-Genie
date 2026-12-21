@@ -14,11 +14,12 @@ AI-powered food ordering platform: Twiggy Commerce API, Twiggy MCP Server and Ge
 | Carts, order tracking, cancellation, status simulator | Phase 3, tested |
 | Order preview, confirmation, placement, safety engine, budgets | Phase 4, PostgreSQL-tested |
 | MCP server (8 tools) | Phase 5, PostgreSQL-tested |
-| Genie agent and web app | Planned |
+| Genie agent and chat page (`/genie`) | Phase 6, PostgreSQL-tested with a scripted model |
 
 ## Technology stack
 Python 3.12, uv, FastAPI, PostgreSQL, SQLAlchemy 2.x, Alembic, Pydantic v2, pydantic-settings,
-Next.js, TypeScript, Tailwind CSS, official MCP Python SDK. Frontend and agent are not built.
+official MCP Python SDK. The Genie page is a standalone HTML/JavaScript UI; a Next.js frontend is
+not built.
 
 ## System architecture
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -60,7 +61,8 @@ Field details and data cautions: [docs/DATABASE.md](docs/DATABASE.md).
 ```bash
 uv run uvicorn app.main:app --reload    # http://localhost:8000/docs
 ```
-Frontend: pending.
+Open `http://localhost:8000/genie` for the chat page. Configure `LLM_API_KEY` and `AGENT_MODEL`
+in `.env`; `MCP_SERVER_URL` must point to this server's `/mcp` endpoint.
 
 ## Tests
 ```bash
@@ -73,6 +75,9 @@ or high-value approvals.
 Phase 5 was verified on PostgreSQL 16: all 214 tests passed, the real dataset imported with 120
 restaurants and 3,000 dishes, and an official MCP SDK client completed search, menu, cart, preview,
 placement, tracking and cancellation through `/mcp`.
+Phase 6 was verified on PostgreSQL 16: all 236 tests passed, including migration `0005` and agent
+API/MCP confirmation flows using a scripted model. `GET /genie` returned 200 with its Content
+Security Policy. A live LLM provider has not been tested.
 Dataset tests run when the official files are in `data/source/`, otherwise they are skipped.
 Database tests need `TEST_DATABASE_URL` naming a `*_test` database, which they wipe.
 The dataset migration and importer were locally verified on PostgreSQL 16: 120 restaurants and
@@ -170,6 +175,7 @@ Not deployed.
 | Claude (Claude Sonnet 5.6, web app) | 3 | Commerce API, migration 0003, simulator, tests, docs | `backend/`, `tests/`, docs | Pending |
 | Claude (Claude Sonnet 5.6, web app) | 4 | Safety, budget, confirmation, migration 0004, tests, docs | `backend/`, `tests/`, docs | Pending |
 | Claude (Claude Sonnet 5.6, web app) | 5 | MCP server, tests, docs | `backend/`, `tests/`, docs | Pending |
+| Copilot SDK (VS Code) | 6 | Integrated Genie agent, chat UI, migration 0005, tests, dependency declarations, docs | `backend/app/agent/`, `backend/app/api/agent.py`, `apps/web/`, `backend/migrations/`, docs/tests | Pending |
 
 ## Known limitations
 - Allergen data is as declared; no cross-contamination information.
@@ -193,3 +199,6 @@ uvx pre-commit install --hook-type pre-commit
 uvx pre-commit run --all-files
 gitleaks git .   # full history; needs the gitleaks binary, run before pushing
 ```
+
+## Genie web agent
+Chat UI at `/genie`. Setup and limits: [docs/AGENT.md](docs/AGENT.md).

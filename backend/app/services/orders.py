@@ -1,8 +1,7 @@
 """Order creation (approved callers only), tracking, cancellation and lifecycle.
 
-There is deliberately NO HTTP route that creates an order. Phase 4's confirmation service
-builds a VerifiedOrderApproval after real user approval and calls
-create_order_from_approved_cart.
+Orders are created only by app.services.order_confirmation, which verifies a confirmation ID,
+builds a VerifiedOrderApproval and calls create_order_from_approved_cart.
 """
 import hmac
 import uuid
@@ -20,8 +19,11 @@ from app.models import (Dish, Order, OrderItem, OrderStatus, OrderStatusEvent, R
 from app.schemas.orders import (OrderLine, OrderResponse, OrderRestaurant, StatusEvent)
 from app.services.availability import is_accepting_orders
 from app.services.cart import cart_fingerprint, cart_rows, lock_user, owned_cart
-from app.services.catalog import get_user_profile, is_dish_compatible
+from app.services.budget import active_budget, require_within
+from app.services.catalog import get_user_profile
+from app.services.delivery import AddressSnapshot, ApproximateDestination
 from app.services.errors import Conflict, NotFound
+from app.services.safety import require_safe
 
 NEXT_STATUS = {
     OrderStatus.PLACED: OrderStatus.ACCEPTED,
@@ -33,22 +35,6 @@ CANCELLABLE = frozenset({OrderStatus.PLACED, OrderStatus.ACCEPTED, OrderStatus.P
 
 
 @dataclass(frozen=True)
-class AddressSnapshot:
-    recipient_name: str
-    phone_number: str
-    address_line_1: str
-    city: str
-    state: str
-    postal_code: str
-    country: str = "IN"
-    address_line_2: str | None = None
-    area: str | None = None
-    latitude: str | None = None
-    longitude: str | None = None
-    delivery_instructions: str | None = None
-
-
-@dataclass(frozen=True)
 class VerifiedOrderApproval:
     """Server-side only. Never build this from request or tool arguments."""
 
@@ -57,8 +43,9 @@ class VerifiedOrderApproval:
     cart_version: int
     cart_fingerprint: str
     delivery_fee: Decimal
-    delivery_address: AddressSnapshot
+    delivery_address: AddressSnapshot | ApproximateDestination
     expires_at: datetime
+    confirmation_id: uuid.UUID | None = None
 
 
 def _delay(status: OrderStatus, settings: CommerceSettings) -> int:
@@ -109,21 +96,24 @@ def create_order_from_approved_cart(
             raise Conflict("Cart items belong to different restaurants")
         restaurant = session.get(Restaurant, cart.restaurant_id, populate_existing=True)
         if restaurant is None or not is_accepting_orders(restaurant, now):
-            raise Conflict("Restaurant is not accepting orders right now")
+            raise Conflict("Restaurant is not accepting orders right now",
+                           code="RESTAURANT_UNAVAILABLE")
         profile = get_user_profile(session, user)
-        if not all(is_dish_compatible(dish, profile) for _, dish in rows):
-            raise Conflict("Cart conflicts with your dietary or allergen profile")
+        for _, dish in rows:
+            require_safe(dish, profile)
 
         items = [OrderItem(
             dish_id=dish.id, dish_name_snapshot=dish.name, quantity=item.quantity,
             unit_price=item.unit_price_snapshot,
             line_total=item.unit_price_snapshot * item.quantity) for item, dish in rows]
         subtotal = sum((i.line_total for i in items), Decimal("0"))
+        limit, _ = active_budget(cart, profile)
+        require_within(limit, current=subtotal + fee, proposed=subtotal + fee)
         order = Order(
             user_id=user.id, cart_id=cart.id, restaurant_id=restaurant.id,
             status=OrderStatus.PLACED, subtotal=subtotal, delivery_fee=fee,
             total=subtotal + fee, delivery_address=asdict(approval.delivery_address),
-            created_at=now, status_updated_at=now,
+            created_at=now, status_updated_at=now, confirmation_id=approval.confirmation_id,
             next_status_at=now + timedelta(seconds=_delay(OrderStatus.PLACED, settings)),
             items=items)
         session.add(order)
@@ -205,6 +195,9 @@ def _responses(session: Session, orders: list[Order]) -> list[OrderResponse]:
             delivery_fee=order.delivery_fee, total=order.total, currency=order.currency,
             created_at=order.created_at, status_updated_at=order.status_updated_at,
             next_status_at=order.next_status_at, can_cancel=order.status in CANCELLABLE,
+            destination_source=(order.delivery_address or {}).get("destination_source"),
+            is_physical_delivery_address=(order.delivery_address or {}).get(
+                "is_physical_delivery_address"),
             history=history[order.id]))
     return result
 

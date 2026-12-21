@@ -43,7 +43,7 @@ def test_cart_lifecycle(shop):
 
 
 def test_rejections_leave_cart_unchanged(shop):
-    headers = new_user(shop)
+    headers = new_user(shop, budget=20000)  # 99 units must stay within budget.
     for quantity in (0, 100, -1, 1.5, "2"):
         assert add(shop, headers, quantity=quantity).status_code == 422
     assert add(shop, headers, "D9999").status_code == 404
@@ -96,7 +96,7 @@ def test_users_are_isolated(shop):
 
 
 def test_concurrent_adds_create_one_cart(shop, session):
-    headers = new_user(shop)
+    headers = new_user(shop, budget=5000)  # 8 units must stay within budget.
     user_id = user_of(shop, session, headers).id
     session.rollback()
 

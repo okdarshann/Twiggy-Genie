@@ -18,7 +18,7 @@ logger = logging.getLogger("twiggy")
 def create_app() -> FastAPI:
     settings = get_settings()  # Fail at startup if configuration is missing.
     get_commerce_settings()
-    app = FastAPI(title="Twiggy Commerce API", version="0.3.0")
+    app = FastAPI(title="Twiggy Commerce API", version="0.4.0")
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list,
                        allow_methods=["*"], allow_headers=["Authorization", "Content-Type"])
 
@@ -30,7 +30,12 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:
-        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+        body = {"detail": exc.detail}
+        if exc.code:
+            body["code"] = exc.code
+        if exc.context:
+            body["context"] = exc.context
+        return JSONResponse(body, status_code=exc.status_code)
 
     @app.exception_handler(SQLAlchemyError)
     async def database_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:

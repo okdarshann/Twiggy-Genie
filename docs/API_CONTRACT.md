@@ -42,7 +42,7 @@ Invalid input: 422. Unknown extra keys are ignored.
 | PATCH, DELETE /api/addresses/{address_id} | yes | 404 if not yours; delete returns 204 |
 | GET /health | no | database check |
 
-## Commerce API (Phase 3, implemented; all require a bearer token)
+## Commerce API (Phase 3; all require a bearer token)
 Errors are `{"detail": ...}`: 401, 404 (unknown or not yours), 409 (state conflict), 422.
 Money is a two-decimal string. Ratings are decimal strings. IDs are dataset IDs (R001, D0001);
 cart and order IDs are UUIDs. Unknown query parameters are ignored.
@@ -90,4 +90,47 @@ Order: `order_id, restaurant {id, name, city, cuisine}, status, items[] {dish_id
 unit_price, line_total}, subtotal, delivery_fee, total, currency, created_at, status_updated_at,
 next_status_at, can_cancel, history[] {from_status, to_status, source, occurred_at}`.
 
-**No `POST /api/orders` exists.** Placement needs Phase 4 confirmation.
+**No `POST /api/orders` exists.** Use preview and place.
+
+## Phase 4: budget, preview, approval, placement
+Errors: `{"detail": "...", "code": "...", "context": {...}}` (`code`, `context` when applicable).
+
+Cart additions and updates accept optional `budget` (only one the user stated);
+`PUT /api/cart/budget {"budget":"800.00"}` sets it. Cart responses add `delivery_fee,
+payable_total, active_budget, budget_source, remaining_budget`. Search adds `code` and
+`supported_cities` for an unsupported city; search and menus add `ordering_blocked_code`.
+Orders add `destination_source, is_physical_delivery_address`.
+
+### POST /api/orders/preview
+Request: `{}` or `{"address_id":"<uuid>"}`. Response 201 (shortened):
+```json
+{"confirmation_id":"<shown once>","expires_in_seconds":300,"expires_at":"...",
+ "high_value_approval_required":false,"summary":"Restaurant: ...",
+ "preview":{"restaurant":{"id":"R001","name":"..."},
+  "items":[{"dish_id":"D0001","name":"...","quantity":1,"unit_price":"99.50","line_total":"99.50"}],
+  "subtotal":"99.50","delivery_fee":"40.00","other_charges":"0.00","total":"139.50",
+  "currency":"INR","destination_source":"city_center_approximation",
+  "is_physical_delivery_address":false,"eta_minutes":10,"active_budget":"500.00",
+  "budget_source":"PROFILE_DEFAULT","remaining_budget":"360.50","disclosures":["..."]}}
+```
+
+### POST /api/orders/approve (only above the threshold)
+Headers: bearer token and `X-Approval-Key`. Request:
+`{"confirmation_id":"...","approved_total":"2500.00","explicit_approval":true}`.
+Response 201: `{"approved_total":"2500.00","approved_at":"...","expires_at":"..."}`.
+The trusted app calls this only after an unambiguous yes to that exact total. "Maybe", a comment
+on the price, or a request to see the order is not approval.
+
+### POST /api/orders/place
+Request: `{"confirmation_id":"..."}`. Response 201: the order object.
+
+| Code | HTTP |
+|---|---|
+| CONFIRMATION_NOT_FOUND (also another user's) | 404 |
+| CONFIRMATION_EXPIRED, _ALREADY_USED, _INVALIDATED, ORDER_PREVIEW_STALE | 409 |
+| HIGH_VALUE_APPROVAL_REQUIRED | 409 |
+| HIGH_VALUE_APPROVAL_INVALID | 403 (bad key) or 409 |
+| BUDGET_EXCEEDED, RESTAURANT_UNAVAILABLE, DISH_UNAVAILABLE, CART_EMPTY | 409 |
+| DIETARY_RESTRICTION_VIOLATION, ALLERGEN_CONFLICT | 409 |
+| UNSUPPORTED_ALLERGEN, UNVERIFIED_ALLERGEN_INFORMATION | 409 |
+| INVALID_DELIVERY_ADDRESS, UNSUPPORTED_CITY | 422 |

@@ -8,7 +8,7 @@ from app.models import Restaurant
 from app.schemas.catalog import (MenuDish, MenuQuery, MenuResponse, RestaurantInfo,
                                  RestaurantSearchQuery, RestaurantSearchResponse)
 from app.services import catalog
-from app.services.delivery import Estimate
+from app.services.delivery import SUPPORTED_CITIES, Estimate, is_supported_city
 
 router = APIRouter(prefix="/api/restaurants", tags=["restaurants"])
 
@@ -25,7 +25,8 @@ def _info(r: Restaurant, accepting: bool, travel: Estimate | None,
 def _allergens(info: catalog.AllergenFilter) -> dict:
     return {"excluded_allergens": list(info.excluded),
             "unverified_allergens": list(info.unverified),
-            "allergen_notice": catalog.ALLERGEN_NOTICE}
+            "allergen_notice": catalog.ALLERGEN_NOTICE,
+            "ordering_blocked_code": "UNSUPPORTED_ALLERGEN" if info.unverified else None}
 
 
 def _filters(query: MenuQuery | RestaurantSearchQuery, dish_rating: bool) -> catalog.DishFilters:
@@ -49,7 +50,10 @@ def search(query: Annotated[RestaurantSearchQuery, Query()], user: CurrentUser,
                for m in result.items],
         page=query.page, page_size=query.page_size, total=result.total,
         total_pages=math.ceil(result.total / query.page_size), city=result.city,
-        eta_basis=result.destination.basis, **_allergens(result.allergens))
+        eta_basis=result.destination.basis,
+        code=None if is_supported_city(result.city) else "UNSUPPORTED_CITY",
+        supported_cities=None if is_supported_city(result.city) else list(SUPPORTED_CITIES),
+        **_allergens(result.allergens))
 
 
 @router.get("/{restaurant_id}/menu", response_model=MenuResponse)

@@ -9,7 +9,8 @@ Python 3.12, FastAPI, PostgreSQL, SQLAlchemy 2.x, Alembic, Pydantic v2, pydantic
 Next.js (App Router), TypeScript, Tailwind CSS, official MCP Python SDK (Streamable HTTP).
 
 ## Current phase
-Phase 3 (Commerce API) implemented and verified locally; awaiting human review.
+Phase 4 (safety, budget, confirmation, placement; migration 0004) implemented and verified
+locally on PostgreSQL 16. Human review and delivery-fee confirmation remain pending.
 
 Earlier: Phase 2 with dataset corrections. Migration, import and tests verified locally against the
 uploaded dataset on PostgreSQL 16.
@@ -30,6 +31,12 @@ uploaded dataset on PostgreSQL 16.
 - Phase 3 verified locally on Python 3.12.3 / PostgreSQL 16: `uv run pytest -q` (116 passed),
   migration upgrade and real dataset import succeeded, and API/cart/order tracking/cancellation
   passed against the real catalogue using a disposable database
+- Phase 4: fail-closed dietary/allergen checks, cart budgets, saved or clearly labelled simulated
+  destinations, immutable order previews, one-time confirmation placement, trusted high-value
+  approval, migration 0004
+- Phase 4 verified locally on Python 3.12.3 / PostgreSQL 16: `uv run pytest -q` (191 passed);
+  migrations and real dataset import passed. Preview/place succeeded for all six injected-text
+  restaurants; the run created no saved addresses or high-value approvals.
 
 ## Phase 3 files
 New: `backend/app/api/{restaurants,cart,orders}.py`, `schemas/{catalog,cart,orders}.py`,
@@ -42,11 +49,11 @@ Changed: `main.py`, `api/dependencies.py`, `core/config.py`, `database/session.p
 `.env.example`, README, PROJECT_STATE and four files in `docs/`.
 
 ## Outstanding issues
-- Evaluation users have no delivery address; Phase 4 must decide what an order uses.
-- Ahmedabad (the sample eval request) has no restaurants in the dataset.
-- Unrecognised allergens are reported, not filtered; Phase 4 must fail closed.
-- Budget is not enforced. Delivery-address city is not checked against the restaurant city.
+- Confirm the placeholder delivery fee (INR 40).
+- Ahmedabad is unsupported (no restaurants in the dataset).
 - City-centre coordinates come from the brief and are not verified against OSM.
+- No per-dish availability data. No rate limiting.
+- Human review of the Phase 2–4 changes; Docker Compose and Gitleaks have not been run.
 
 ## Confirmed architecture decisions
 - Cart additions and order creation reject dishes that conflict with the profile
@@ -63,10 +70,10 @@ Changed: `main.py`, `api/dependencies.py`, `core/config.py`, `database/session.p
 - Human review of the Phase 3 API and migration changes
 
 ## Pending work
-Confirmation, safety engine, MCP, agent, web UI, deployment, evaluation with the 40 intents.
+MCP, agent, web UI, deployment, evaluation with the 40 intents.
 
 ## Submission readiness
 See `docs/SUBMISSION_CHECKLIST.md`. Nothing is verified yet.
 
 ## Exact next phase
-Phase 4 — Safety Engine, Guardrails and Order Confirmation.
+Phase 5 — MCP server. MCP must not receive `TRUSTED_APPROVAL_KEY`.

@@ -68,6 +68,7 @@ class AllergenInfo(BaseModel):
     excluded_allergens: list[str]
     unverified_allergens: list[str]  # NOT checked. Results are not safe for these.
     allergen_notice: str
+    ordering_blocked_code: str | None = None  # Set if your allergens cannot be verified.
 
 
 class RestaurantSearchResponse(AllergenInfo):
@@ -78,6 +79,8 @@ class RestaurantSearchResponse(AllergenInfo):
     total_pages: int
     city: str
     eta_basis: EtaBasis
+    code: str | None = None  # UNSUPPORTED_CITY when we do not serve the city.
+    supported_cities: list[str] | None = None
 
 
 class MenuDish(BaseModel):

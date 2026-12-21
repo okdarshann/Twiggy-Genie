@@ -3,6 +3,8 @@
 These are NOT user delivery locations. They are used only when a profile gives a city and
 nothing more precise is known, and responses label such estimates as approximations.
 
+APPROXIMATE AND NOT INDEPENDENTLY VERIFIED.
+
 Source: approximate coordinates supplied in the Phase 3 project brief, treated as
 OpenStreetMap references. (c) OpenStreetMap contributors, ODbL,
 https://www.openstreetmap.org/copyright. Verify them against OSM before relying on them.

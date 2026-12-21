@@ -116,29 +116,54 @@ flowchart LR
 ## 7. Order confirmation and placement
 ```mermaid
 sequenceDiagram
-  participant U as User
-  participant G as Client
+  participant G as Trusted client
   participant S as Backend
-  G->>S: preview_order
-  S-->>G: items, total, ETA, warnings, confirmation_id
-  G->>U: Show preview
-  U->>G: Explicit approval
-  G->>S: place_order(confirmation_id)
-  S->>S: Check owner, expiry, unused, cart unchanged, safety rules
-  S-->>G: order
+  G->>S: preview
+  S->>S: verify, price, store hash + immutable snapshot
+  S-->>G: confirmation_id (once), summary
+  G->>G: show preview, get the user's yes
+  opt total above threshold
+    G->>S: approve (approval key, exact total)
+  end
+  G->>S: place(confirmation_id)
+  S->>S: one transaction: lock, re-verify, consume, create order
 ```
-A confirmation ID proves a preview happened, **not** that a human approved: a model could call both
-tools. Planned: Genie records approval from a UI action that the model cannot trigger, and the
-backend checks it. External clients depend on their own tool-approval UI; document this limit.
+- `secrets.token_urlsafe(32)`; only its SHA-256 is stored. TTL `ORDER_CONFIRMATION_TTL_SECONDS`.
+- Fingerprint: user, cart, version, restaurant, items, prices, fee, total, budget, destination.
+- Cart mutations and newer previews invalidate older confirmations. Detected drift (price,
+  restaurant, fee, destination, safety, budget) also invalidates permanently.
+- A preview after a price change re-prices the cart, bumps its version and says so.
+- Lock order: user, confirmation, cart, restaurant, dishes, profile, address. The user lock
+  serialises with cart writes. `orders.confirmation_id` and `orders.cart_id` are unique.
+- A failed order creation rolls back consumption.
+- Limit: a confirmation ID proves a preview happened, not that a human approved. The approval key
+  restricts high-value approval to the trusted app; it must never reach the model.
 
 ## 8. Safety enforcement
-```mermaid
-flowchart LR
-  C[add / preview / place] --> P[Policy service] --> R{Diet, allergen, budget, availability}
-  R -- fail or unknown --> B[Block or require clarification]
-  R -- pass --> OK[Continue]
-```
-Checks repeat at placement, since carts, prices and preferences can change.
+`services/safety.py` is the single rule set; `catalog.profile_conditions` is its SQL form for
+search and menus, never more permissive. It reads only structured fields, so dataset text cannot
+change a decision.
+
+| Diet | Allowed |
+|---|---|
+| veg | veg |
+| jain | veg with `jain_friendly` true |
+| eggetarian | veg, egg |
+| nonveg | veg, egg, nonveg |
+
+Missing or unknown classifications are refused. Allergens are normalised for case, spacing and
+known aliases, then matched as whole tokens. An unrecognised profile allergen blocks ordering;
+missing or unrecognised dish metadata blocks that dish for anyone with an allergy. An empty list
+means none declared, not allergen-free.
+
+**Budget** (`services/budget.py`): current prices + delivery fee. An explicit budget stored on the
+cart overrides the live profile default; with neither, no limit. A rejected change rolls back.
+Reducing an already over-budget cart is allowed.
+
+**Delivery** (`services/delivery.py`): the chosen or default saved address, complete, `IN`, with a
+6-digit PIN and in the restaurant's city. Evaluation users without one may get a city-centre
+snapshot marked `is_physical_delivery_address: false`, only when their profile city matches.
+ETA = longest item prep time + estimated travel. No city is ever substituted.
 
 ## 9. Agent orchestration (Phase 6)
 ```mermaid

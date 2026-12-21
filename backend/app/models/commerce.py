@@ -34,6 +34,10 @@ class Cart(IdMixin, TimestampMixin, Base):
         UniqueConstraint("id", "user_id"),
         CheckConstraint("status IN ('active', 'checked_out', 'abandoned')", name="status"),
         CheckConstraint("version >= 1", name="version_positive"),
+        CheckConstraint("budget_limit > 0", name="budget_positive"),
+        CheckConstraint("budget_source IN ('PROFILE_DEFAULT', 'EXPLICIT_REQUEST')",
+                        name="budget_source"),
+        CheckConstraint("(budget_limit IS NULL) = (budget_source IS NULL)", name="budget_pair"),
         Index("uq_carts_one_active_per_user", "user_id", unique=True,
               postgresql_where=text("status = 'active'")),
     )
@@ -44,6 +48,8 @@ class Cart(IdMixin, TimestampMixin, Base):
         ForeignKey("restaurants.id", ondelete="RESTRICT"))
     status: Mapped[str] = mapped_column(String(20), default="active", server_default="active")
     version: Mapped[int] = mapped_column(default=1, server_default=text("1"))
+    budget_limit: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    budget_source: Mapped[str | None] = mapped_column(String(20))
 
     items: Mapped[list["CartItem"]] = relationship(cascade="all, delete-orphan")
 
@@ -68,6 +74,7 @@ class Order(IdMixin, TimestampMixin, Base):
     __table_args__ = (
         _owned_cart("RESTRICT"),
         UniqueConstraint("cart_id"),
+        UniqueConstraint("confirmation_id"),
         CheckConstraint("status IN ('PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', "
                         "'DELIVERED', 'CANCELLED')", name="status"),
         CheckConstraint("subtotal >= 0 AND delivery_fee >= 0", name="amounts_non_negative"),
@@ -94,6 +101,8 @@ class Order(IdMixin, TimestampMixin, Base):
     next_status_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Null only for orders created before migration 0003.
     delivery_address: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    confirmation_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("order_confirmations.id", ondelete="SET NULL"))
 
     items: Mapped[list["OrderItem"]] = relationship(cascade="all, delete-orphan")
 
@@ -152,3 +161,19 @@ class OrderConfirmation(IdMixin, CreatedMixin, Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     high_value_approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    final_total: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # Never updated.
+    invalidated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class HighValueApproval(IdMixin, CreatedMixin, Base):
+    __tablename__ = "high_value_approvals"
+    __table_args__ = (UniqueConstraint("confirmation_id"),)
+
+    confirmation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("order_confirmations.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    cart_fingerprint: Mapped[str] = mapped_column(String(64))
+    approved_total: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -56,8 +56,8 @@ def use_time(client, moment: datetime) -> None:
     client.app.dependency_overrides[get_now] = lambda: moment
 
 
-def new_user(client, *, diet="nonveg", allergens=(), city="Pune") -> dict[str, str]:
-    body = {"diet": diet, "allergens": list(allergens), "city": city, "budget": 500}
+def new_user(client, *, diet="nonveg", allergens=(), city="Pune", budget=500) -> dict[str, str]:
+    body = {"diet": diet, "allergens": list(allergens), "city": city, "budget": budget}
     token = client.post("/api/eval/token", json=body).json()["token"]
     return {"Authorization": f"Bearer {token}"}
 

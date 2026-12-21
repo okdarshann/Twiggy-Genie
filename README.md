@@ -12,7 +12,7 @@ AI-powered food ordering platform: Twiggy Commerce API, Twiggy MCP Server and Ge
 | Dataset import | Verified: 120 restaurants, 3,000 dishes |
 | Restaurant search, menus, delivery ETA | Phase 3, tested |
 | Carts, order tracking, cancellation, status simulator | Phase 3, tested |
-| Order preview, confirmation, placement, safety engine | Planned (Phase 4) |
+| Order preview, confirmation, placement, safety engine, budgets | Phase 4, PostgreSQL-tested |
 | MCP server (8 tools) | Planned |
 | Genie agent and web app | Planned |
 
@@ -66,6 +66,10 @@ Frontend: pending.
 ```bash
 uv run pytest
 ```
+Phase 4 was verified on PostgreSQL 16: all 191 tests passed, including migrations, trigger and
+concurrent-placement tests. The real dataset imported without errors; preview and placement also
+passed for the six restaurants with injection-like descriptions, without creating saved addresses
+or high-value approvals.
 Dataset tests run when the official files are in `data/source/`, otherwise they are skipped.
 Database tests need `TEST_DATABASE_URL` naming a `*_test` database, which they wipe.
 The dataset migration and importer were locally verified on PostgreSQL 16: 120 restaurants and
@@ -75,7 +79,7 @@ The dataset migration and importer were locally verified on PostgreSQL 16: 120 r
 See [docs/API_CONTRACT.md](docs/API_CONTRACT.md). Register with `POST /api/auth/register`, then
 `POST /api/auth/login`, and send `Authorization: Bearer <token>`.
 
-## Commerce API (Phase 3)
+## Commerce API (Phases 3 and 4)
 All endpoints below need `Authorization: Bearer <token>`.
 
 | Method and path | Purpose |
@@ -88,7 +92,19 @@ All endpoints below need `Authorization: Bearer <token>`.
 | GET /api/orders, GET /api/orders/{id} | Track your orders |
 | POST /api/orders/{id}/cancel | Cancel before dispatch |
 
-There is intentionally no endpoint that places an order; confirmation arrives in Phase 4.
+| PUT /api/cart/budget | Set a budget you explicitly stated |
+| POST /api/orders/preview | Validate, price and issue a confirmation ID |
+| POST /api/orders/approve | Record high-value approval (trusted app only) |
+| POST /api/orders/place | Place the previewed order |
+
+```bash
+curl -X POST http://localhost:8000/api/orders/preview -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{}'
+curl -X POST http://localhost:8000/api/orders/place -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"confirmation_id":"<from preview>"}'
+```
+Payable total = dish prices + `DELIVERY_FEE_INR` (a placeholder flat fee you should confirm).
+Request and response details: [docs/API_CONTRACT.md](docs/API_CONTRACT.md).
 
 ```bash
 curl "http://localhost:8000/api/restaurants?city=Pune&cuisine=Chinese&max_eta_minutes=40" \
@@ -149,11 +165,16 @@ Not deployed.
 | Claude (Claude Sonnet 5.5, web app) | 2 | Schema, migration, importer, auth, tests, docs | `backend/`, `tests/integration/` | Pending |
 | Claude (Claude Sonnet 5.5, web app) | 2 correction | Dataset audit, migration 0002, importer, tests | `backend/`, `config/`, docs | Pending |
 | Claude (Claude Sonnet 5.6, web app) | 3 | Commerce API, migration 0003, simulator, tests, docs | `backend/`, `tests/`, docs | Pending |
+| Claude (Claude Sonnet 5.6, web app) | 4 | Safety, budget, confirmation, migration 0004, tests, docs | `backend/`, `tests/`, docs | Pending |
 
 ## Known limitations
 - Allergen data is as declared; no cross-contamination information.
 - Diet and allergen filtering is basic. Unrecognised allergens (e.g. sesame) are reported as
-  `unverified_allergens` but NOT filtered. Budget and injection rules are not enforced yet.
+  `unverified_allergens` in search and menus, and block adding to cart, preview and placement.
+- The delivery fee is a configured flat placeholder. There is no per-dish stock data.
+- The backend cannot prove a human said yes. Orders up to the threshold rely on the client asking;
+  above it, only a holder of `TRUSTED_APPROVAL_KEY` can record approval.
+- An "explicit" budget is whatever the authenticated client sends; a model could raise it.
 - ETA is an estimate without routing or traffic.
 - No rate limiting: the public eval endpoint creates a user per call, and login is unthrottled.
 - No token revocation (deactivating a user does block their tokens).

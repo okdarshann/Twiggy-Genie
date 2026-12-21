@@ -1,8 +1,9 @@
 """All configuration comes from environment variables or a local .env file."""
+from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -51,6 +52,22 @@ class CommerceSettings(BaseSettings):
     order_dispatch_delay_seconds: int = Field(default=15, ge=0)
     order_delivery_delay_seconds: int = Field(default=20, ge=0)
     order_simulator_poll_seconds: float = Field(default=2, gt=0)
+    # Flat placeholder fee: the dataset has no delivery-fee data.
+    delivery_fee_inr: Decimal = Field(default=Decimal("40.00"), ge=0, decimal_places=2)
+    order_confirmation_ttl_seconds: int = Field(default=300, gt=0, le=3600)
+    high_value_order_threshold_inr: Decimal = Field(default=Decimal("2000"), gt=0)
+    approximate_evaluation_delivery_enabled: bool = True
+    # Held only by the trusted orchestration layer. Unset = high-value orders are refused.
+    trusted_approval_key: SecretStr | None = None
+
+    @field_validator("trusted_approval_key", mode="before")
+    @classmethod
+    def check_key(cls, value: object) -> object:
+        if value is None or value == "":
+            return None
+        if isinstance(value, str) and len(value) < 32:
+            raise ValueError("TRUSTED_APPROVAL_KEY must be at least 32 characters")
+        return value
 
 
 @lru_cache

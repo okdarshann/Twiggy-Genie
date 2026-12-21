@@ -1,9 +1,8 @@
 """Catalogue lookups, search and menus. REST now, MCP tools later.
 
-Profile diet and allergen rules are ALWAYS applied; request filters can only narrow them.
-This is basic filtering on declared data, not the Phase 4 safety engine.
+Profile diet and allergen rules (app.services.safety) are ALWAYS applied; request filters can
+only narrow them.
 """
-from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -16,30 +15,12 @@ from app.models import Dish, Restaurant, User, UserProfile
 from app.services.availability import is_accepting_orders
 from app.services.delivery import Destination, Estimate, estimate, resolve_destination
 from app.services.errors import InvalidRequest, NotFound
+from app.services.safety import (DIET_VEG_TYPES, KNOWN_ALLERGENS, VEG_TYPES, AllergenFilter,
+                                 allergen_filter, normalize_allergen)  # noqa: F401 (re-export)
 
-KNOWN_ALLERGENS = frozenset(
-    {"dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish"})
-# Broad terms map to every dataset value they could include: over-excluding is the safe side.
-ALLERGEN_ALIASES: dict[str, tuple[str, ...]] = {
-    "peanuts": ("peanut",), "groundnut": ("peanut",), "groundnuts": ("peanut",),
-    "tree_nuts": ("tree_nut",), "treenut": ("tree_nut",), "treenuts": ("tree_nut",),
-    "nut": ("peanut", "tree_nut"), "nuts": ("peanut", "tree_nut"),
-    "eggs": ("egg",), "milk": ("dairy",), "soya": ("soy",), "soybean": ("soy",),
-    "soybeans": ("soy",), "wheat": ("gluten",),
-}
-DIET_VEG_TYPES: dict[str, tuple[str, ...]] = {
-    "veg": ("veg",), "jain": ("veg",), "eggetarian": ("veg", "egg"),
-    "nonveg": ("veg", "egg", "nonveg"),
-}
 ALLERGEN_NOTICE = ("Allergen data is as declared by the dataset. An empty list means none were "
                    "declared; it does not certify the food is free of allergens or "
                    "cross-contamination.")
-
-
-@dataclass(frozen=True)
-class AllergenFilter:
-    excluded: tuple[str, ...]  # Dataset values that are filtered out.
-    unverified: tuple[str, ...]  # Profile values that cannot be checked at all.
 
 
 @dataclass(frozen=True)
@@ -52,53 +33,27 @@ class DishFilters:
     min_rating: Decimal | None = None
 
 
-def normalize_allergen(value: str) -> tuple[str, ...]:
-    """Map one profile value to dataset values. The stored profile is never changed."""
-    key = "_".join(value.replace("-", " ").replace("_", " ").split()).casefold()
-    return ALLERGEN_ALIASES.get(key, (key,)) if key else ()
-
-
-def allergen_filter(values: Iterable[str]) -> AllergenFilter:
-    excluded: dict[str, None] = {}
-    unverified: dict[str, None] = {}
-    for value in values:
-        for name in normalize_allergen(value):
-            if name in KNOWN_ALLERGENS:
-                excluded[name] = None
-            else:
-                unverified[value] = None
-    return AllergenFilter(tuple(excluded), tuple(unverified))
-
-
 def get_user_profile(session: Session, user: User) -> UserProfile | None:
     return session.scalar(select(UserProfile).where(UserProfile.user_id == user.id)
                           .execution_options(populate_existing=True))
 
 
 def profile_conditions(profile: UserProfile | None) -> list[ColumnElement[bool]]:
+    """SQL form of app.services.safety, never more permissive than it."""
+    conditions: list[ColumnElement[bool]] = [Dish.veg_type.in_(VEG_TYPES)]
     if profile is None:
-        return []
-    conditions: list[ColumnElement[bool]] = []
+        return conditions
     if profile.diet is not None:
         conditions.append(Dish.veg_type.in_(DIET_VEG_TYPES.get(profile.diet, ())))
         if profile.diet == "jain":
             conditions.append(Dish.jain_friendly.is_(True))
-    excluded = allergen_filter(profile.allergens or []).excluded
-    if excluded:
-        conditions.append(~Dish.allergens.overlap(list(excluded)))
+    if profile.allergens:
+        # Missing or unrecognised dish metadata is excluded for anyone with an allergy.
+        conditions.append(Dish.allergens.contained_by(sorted(KNOWN_ALLERGENS)))
+        excluded = allergen_filter(profile.allergens).excluded
+        if excluded:
+            conditions.append(~Dish.allergens.overlap(list(excluded)))
     return conditions
-
-
-def is_dish_compatible(dish: Dish, profile: UserProfile | None) -> bool:
-    """The same rules as profile_conditions, for a single loaded dish."""
-    if profile is None:
-        return True
-    if profile.diet is not None:
-        if dish.veg_type not in DIET_VEG_TYPES.get(profile.diet, ()):
-            return False
-        if profile.diet == "jain" and not dish.jain_friendly:
-            return False
-    return not set(dish.allergens) & set(allergen_filter(profile.allergens or []).excluded)
 
 
 def _request_conditions(filters: DishFilters, dish_rating: bool) -> list[ColumnElement[bool]]:

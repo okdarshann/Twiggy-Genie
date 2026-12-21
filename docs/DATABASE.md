@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL 16, SQLAlchemy 2.x, Psycopg 3, Alembic (revision `0003`). UUID primary keys,
+PostgreSQL 16, SQLAlchemy 2.x, Psycopg 3, Alembic (revision `0004`). UUID primary keys,
 `NUMERIC` money, timezone-aware timestamps.
 
 ```mermaid
@@ -30,11 +30,12 @@ erDiagram
 | user_addresses | user_id, label, recipient_name, phone_number, address_line_1/2, area, city, state, postal_code, country, latitude, longitude, delivery_instructions, is_default |
 | restaurants | source_id, name, source_data (JSONB) |
 | dishes | source_id, restaurant_id, name, price, source_data (JSONB) |
-| carts | user_id, restaurant_id, status, version |
+| carts | user_id, restaurant_id, status, version, budget_limit, budget_source |
 | cart_items | cart_id, dish_id, quantity, unit_price_snapshot |
 | orders | user_id, cart_id, restaurant_id, status, subtotal, delivery_fee, total, currency |
 | order_items | order_id, dish_id, dish_name_snapshot, quantity, unit_price, line_total |
-| order_confirmations | user_id, cart_id, confirmation_token_hash, cart_version, cart_fingerprint, expires_at, used_at, high_value_approved_at |
+| order_confirmations | user_id, cart_id, confirmation_token_hash, cart_version, cart_fingerprint, expires_at, used_at, high_value_approved_at, final_total, snapshot, invalidated_at |
+| high_value_approvals | confirmation_id, user_id, cart_fingerprint, approved_total, approved_at |
 
 ## Constraints and indexes
 - Unique: email, profile per user, source_id (restaurants, dishes), (cart, dish), order per cart,
@@ -112,3 +113,11 @@ without changes if an existing row lacks a field. Downgrading drops only the new
 - Backfill: `status_updated_at = created_at`; unfinished orders become due now; each order gets one
   `migration` event for its current state.
 - Downgrade drops the history, scheduling fields and address snapshots.
+
+## Migration 0004: safety and confirmation
+- `carts.budget_limit`, `budget_source` (both null or both set; limit > 0).
+- `order_confirmations.final_total`, `snapshot` (JSONB), `invalidated_at`. A trigger forbids
+  rewriting the hash, cart binding, fingerprint, total, snapshot or expiry.
+- `orders.confirmation_id` (unique, FK, set null); null for older orders.
+- `high_value_approvals`: unique `confirmation_id`; user FK; both cascade.
+- Downgrade drops approvals, snapshots and cart budgets; carts and orders remain.

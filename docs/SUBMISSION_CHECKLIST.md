@@ -44,3 +44,10 @@
 - MCP tools, order confirmation and placement: not implemented
 - Documentation updated, awaiting human review
 - Secret hygiene: only placeholders added; Gitleaks not yet run
+
+## Phase 4 status
+- [x] Safety engine, budgets, preview, approval, placement and tests written
+- [ ] Migration 0004 applied and suite passing on PostgreSQL 16
+- [ ] Concurrent placement verified on PostgreSQL
+- [ ] Delivery fee confirmed
+- [ ] Human review

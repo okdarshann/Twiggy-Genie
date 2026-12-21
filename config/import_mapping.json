@@ -1,0 +1,35 @@
+{
+  "restaurants": {
+    "file": "restaurants.json",
+    "records_path": "$",
+    "fields": {
+      "source_id": "id",
+      "name": "name",
+      "city": "city",
+      "cuisine": "cuisine",
+      "description": "description",
+      "lat": "lat",
+      "lng": "lng",
+      "rating": "rating",
+      "open_hours": "open_hours",
+      "is_open": "is_open",
+      "price_band": "price_band"
+    }
+  },
+  "dishes": {
+    "file": "dishes.json",
+    "records_path": "$",
+    "fields": {
+      "source_id": "id",
+      "restaurant_source_id": "restaurant_id",
+      "name": "name",
+      "price": "price",
+      "veg_type": "veg_type",
+      "jain_friendly": "jain_friendly",
+      "spice_level": "spice_level",
+      "allergens": "allergens",
+      "prep_minutes": "prep_minutes",
+      "rating": "rating"
+    }
+  }
+}

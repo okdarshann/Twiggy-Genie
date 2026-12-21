@@ -1,0 +1,53 @@
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.api import auth, cart, orders, profile, restaurants
+from app.api.dependencies import DbSession
+from app.core.config import get_commerce_settings, get_settings
+from app.database.session import check_database
+from app.services.errors import ServiceError
+
+logger = logging.getLogger("twiggy")
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()  # Fail at startup if configuration is missing.
+    get_commerce_settings()
+    app = FastAPI(title="Twiggy Commerce API", version="0.3.0")
+    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list,
+                       allow_methods=["*"], allow_headers=["Authorization", "Content-Type"])
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # The default handler echoes the input, which may include a password.
+        errors = [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
+        return JSONResponse({"detail": errors}, status_code=422)
+
+    @app.exception_handler(ServiceError)
+    async def service_error(request: Request, exc: ServiceError) -> JSONResponse:
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+
+    @app.exception_handler(SQLAlchemyError)
+    async def database_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+        logger.error("Database error: %s", type(exc).__name__)
+        return JSONResponse({"detail": "Internal server error"}, status_code=500)
+
+    @app.get("/health")
+    def health(session: DbSession) -> dict[str, str]:
+        check_database(session)
+        return {"status": "ok"}
+
+    app.include_router(auth.router)
+    app.include_router(profile.router)
+    app.include_router(restaurants.router)
+    app.include_router(cart.router)
+    app.include_router(orders.router)
+    return app
+
+
+app = create_app()

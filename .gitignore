@@ -1,0 +1,42 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+
+# Database files
+*.sqlite
+*.sqlite3
+*.db
+
+# Generated files
+.DS_Store
+*.log
+.coverage
+htmlcov/
+
+# Local archives
+*.zip
+*.tar
+*.tar.gz
+*.tar.xz
+
+# Python cache
+**/__pycache__/
+*.pyc
+
+# Temporary files
+*.tmp
+*.bak

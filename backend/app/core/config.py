@@ -1,0 +1,58 @@
+"""All configuration comes from environment variables or a local .env file."""
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class DatabaseSettings(BaseSettings):
+    """Kept separate so migrations and imports do not need JWT secrets."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: SecretStr
+
+
+class Settings(DatabaseSettings):
+    jwt_secret: SecretStr = Field(min_length=32)
+    jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
+    jwt_issuer: str = "twiggy-genie"
+    jwt_audience: str = "twiggy-genie-api"
+    access_token_expire_minutes: int = Field(default=60, gt=0)
+    eval_token_expire_minutes: int = Field(default=1440, gt=0)
+    app_env: str = "development"
+    cors_origins: str = ""
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+@lru_cache
+def get_database_settings() -> DatabaseSettings:
+    return DatabaseSettings()
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+class CommerceSettings(BaseSettings):
+    """Delivery and simulator settings. Needs no secrets, so the simulator can load it."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    delivery_average_speed_kmh: float = Field(default=25, gt=0, allow_inf_nan=False)
+    delivery_road_distance_multiplier: float = Field(default=1.25, ge=1, allow_inf_nan=False)
+    order_accept_delay_seconds: int = Field(default=5, ge=0)
+    order_prepare_delay_seconds: int = Field(default=10, ge=0)
+    order_dispatch_delay_seconds: int = Field(default=15, ge=0)
+    order_delivery_delay_seconds: int = Field(default=20, ge=0)
+    order_simulator_poll_seconds: float = Field(default=2, gt=0)
+
+
+@lru_cache
+def get_commerce_settings() -> CommerceSettings:
+    return CommerceSettings()

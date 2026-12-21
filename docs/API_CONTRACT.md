@@ -3,26 +3,24 @@
 | Kind | Exact name | Status |
 |---|---|---|
 | HTTP | `POST /api/eval/token` | Implemented, tested |
-| MCP endpoint | `/mcp` (Streamable HTTP) | Planned |
+| MCP endpoint | `/mcp` (Streamable HTTP) | Implemented, see [MCP.md](MCP.md) |
 
-| # | MCP tool | Purpose (planned) | Status |
+| # | MCP tool | Purpose | Status |
 |---|---|---|---|
-| 1 | `search_restaurants` | Find restaurants | Planned |
-| 2 | `get_menu` | Read a menu | Planned |
-| 3 | `add_to_cart` | Add an item | Planned |
-| 4 | `view_cart` | View own cart | Planned |
-| 5 | `preview_order` | Validate and price; issue confirmation | Planned |
-| 6 | `place_order` | Place a confirmed order | Planned |
-| 7 | `track_order` | Track own order | Planned |
-| 8 | `cancel_order` | Cancel own order if allowed | Planned |
-
-## Not yet specified
+| 1 | `search_restaurants` | Find restaurants | Implemented |
+| 2 | `get_menu` | Read a menu | Implemented |
+| 3 | `add_to_cart` | Add an item | Implemented |
+| 4 | `view_cart` | View own cart | Implemented |
+| 5 | `preview_order` | Validate and price; issue confirmation | Implemented |
+| 6 | `place_order` | Place a confirmed order | Implemented |
+| 7 | `track_order` | Track own order | Implemented |
+| 8 | `cancel_order` | Cancel own order if allowed | Implemented |## Not yet specified
 Tool argument and result schemas are defined in later phases.
 
 ## Verification checklist (automate in later phases)
 - [x] `POST /api/eval/token` matches the request and response below (automated test)
-- [ ] `/mcp` speaks Streamable HTTP, without a redirect that breaks clients
-- [ ] `/mcp` rejects missing and invalid tokens
+- [x] `/mcp` speaks Streamable HTTP, without a redirect that breaks clients
+- [x] `/mcp` rejects missing and invalid tokens
 - [ ] `tools/list` returns these eight exact names
 - [ ] No tool was renamed or prefixed
 

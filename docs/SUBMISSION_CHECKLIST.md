@@ -15,15 +15,15 @@
 
 ## Contract
 - [x] `POST /api/eval/token` preserved and verified locally (re-check on deployment)
-- [ ] `/mcp` preserved and verified
-- [ ] search_restaurants
-- [ ] get_menu
-- [ ] add_to_cart
-- [ ] view_cart
-- [ ] preview_order
-- [ ] place_order
-- [ ] track_order
-- [ ] cancel_order
+- [x] `/mcp` preserved and verified locally (re-check on deployment)
+- [x] search_restaurants
+- [x] get_menu
+- [x] add_to_cart
+- [x] view_cart
+- [x] preview_order
+- [x] place_order
+- [x] track_order
+- [x] cancel_order
 
 ## Documentation
 - [ ] README complete
@@ -51,3 +51,8 @@
 - [ ] Concurrent placement verified on PostgreSQL
 - [ ] Delivery fee confirmed
 - [ ] Human review
+
+## Phase 5 status
+- [x] MCP server and tests; 214 passed on PostgreSQL 16 in Claude's environment
+- [ ] Run by the team, human review
+- [ ] HTTPS deployment and third-party assistant check

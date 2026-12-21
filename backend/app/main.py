@@ -10,6 +10,7 @@ from app.api import auth, cart, orders, profile, restaurants
 from app.api.dependencies import DbSession
 from app.core.config import get_commerce_settings, get_settings
 from app.database.session import check_database
+from app.mcp_server.transport import McpEndpoint
 from app.services.errors import ServiceError
 
 logger = logging.getLogger("twiggy")
@@ -18,9 +19,11 @@ logger = logging.getLogger("twiggy")
 def create_app() -> FastAPI:
     settings = get_settings()  # Fail at startup if configuration is missing.
     get_commerce_settings()
-    app = FastAPI(title="Twiggy Commerce API", version="0.4.0")
+    mcp = McpEndpoint(settings)
+    app = FastAPI(title="Twiggy Commerce API", version="0.5.0", lifespan=mcp.lifespan)
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list,
-                       allow_methods=["*"], allow_headers=["Authorization", "Content-Type"])
+                       allow_methods=["*"], allow_headers=["Authorization", "Content-Type", "Mcp-Protocol-Version",
+                                      "Mcp-Method", "Mcp-Name"])
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -52,6 +55,7 @@ def create_app() -> FastAPI:
     app.include_router(restaurants.router)
     app.include_router(cart.router)
     app.include_router(orders.router)
+    mcp.install(app)  # POST /mcp
     return app
 
 

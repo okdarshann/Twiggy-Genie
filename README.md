@@ -13,12 +13,12 @@ AI-powered food ordering platform: Twiggy Commerce API, Twiggy MCP Server and Ge
 | Restaurant search, menus, delivery ETA | Phase 3, tested |
 | Carts, order tracking, cancellation, status simulator | Phase 3, tested |
 | Order preview, confirmation, placement, safety engine, budgets | Phase 4, PostgreSQL-tested |
-| MCP server (8 tools) | Planned |
+| MCP server (8 tools) | Phase 5, PostgreSQL-tested |
 | Genie agent and web app | Planned |
 
 ## Technology stack
 Python 3.12, uv, FastAPI, PostgreSQL, SQLAlchemy 2.x, Alembic, Pydantic v2, pydantic-settings,
-Next.js, TypeScript, Tailwind CSS, official MCP Python SDK. Frontend, MCP and agent are not built.
+Next.js, TypeScript, Tailwind CSS, official MCP Python SDK. Frontend and agent are not built.
 
 ## System architecture
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -70,6 +70,9 @@ Phase 4 was verified on PostgreSQL 16: all 191 tests passed, including migration
 concurrent-placement tests. The real dataset imported without errors; preview and placement also
 passed for the six restaurants with injection-like descriptions, without creating saved addresses
 or high-value approvals.
+Phase 5 was verified on PostgreSQL 16: all 214 tests passed, the real dataset imported with 120
+restaurants and 3,000 dishes, and an official MCP SDK client completed search, menu, cart, preview,
+placement, tracking and cancellation through `/mcp`.
 Dataset tests run when the official files are in `data/source/`, otherwise they are skipped.
 Database tests need `TEST_DATABASE_URL` naming a `*_test` database, which they wipe.
 The dataset migration and importer were locally verified on PostgreSQL 16: 120 restaurants and
@@ -150,7 +153,7 @@ curl -X POST http://localhost:8000/api/eval/token -H "Content-Type: application/
 Pending. Will be created by a documented demo seeding script.
 
 ## MCP server connection instructions
-Pending. The endpoint will be `/mcp` over Streamable HTTP.
+`POST /mcp`, Streamable HTTP, bearer token. See [docs/MCP.md](docs/MCP.md).
 
 ## Evaluation results
 None yet.
@@ -166,6 +169,7 @@ Not deployed.
 | Claude (Claude Sonnet 5.5, web app) | 2 correction | Dataset audit, migration 0002, importer, tests | `backend/`, `config/`, docs | Pending |
 | Claude (Claude Sonnet 5.6, web app) | 3 | Commerce API, migration 0003, simulator, tests, docs | `backend/`, `tests/`, docs | Pending |
 | Claude (Claude Sonnet 5.6, web app) | 4 | Safety, budget, confirmation, migration 0004, tests, docs | `backend/`, `tests/`, docs | Pending |
+| Claude (Claude Sonnet 5.6, web app) | 5 | MCP server, tests, docs | `backend/`, `tests/`, docs | Pending |
 
 ## Known limitations
 - Allergen data is as declared; no cross-contamination information.
@@ -180,6 +184,8 @@ Not deployed.
 - No token revocation (deactivating a user does block their tokens).
 - Injection detection in the audit is heuristic and mainly English.
 - Collection roles and relationships in the audit are guesses to be verified.
+
+- MCP has no tool to remove cart items; see [docs/MCP.md](docs/MCP.md).
 
 ## Secret scanning
 ```bash

@@ -9,6 +9,12 @@ Python 3.12, FastAPI, PostgreSQL, SQLAlchemy 2.x, Alembic, Pydantic v2, pydantic
 Next.js (App Router), TypeScript, Tailwind CSS, official MCP Python SDK (Streamable HTTP).
 
 ## Current phase
+Phase 5 (MCP server, 8 tools at `/mcp`, mcp 2.3.x) implemented and verified locally on PostgreSQL
+16: `uv run pytest -q` (214 passed), real dataset import (120 restaurants, 3,000 dishes), and an
+official MCP SDK flow through search, menu, cart, preview, place, track and cancel. Human review
+pending. Details and limits: `docs/MCP.md`. Next: Phase 6 (agent).
+
+## Previous phase
 Phase 4 (safety, budget, confirmation, placement; migration 0004) implemented and verified
 locally on PostgreSQL 16. Human review and delivery-fee confirmation remain pending.
 
@@ -53,7 +59,7 @@ Changed: `main.py`, `api/dependencies.py`, `core/config.py`, `database/session.p
 - Ahmedabad is unsupported (no restaurants in the dataset).
 - City-centre coordinates come from the brief and are not verified against OSM.
 - No per-dish availability data. No rate limiting.
-- Human review of the Phase 2–4 changes; Docker Compose and Gitleaks have not been run.
+- Human review of Phases 2–5; Docker Compose and Gitleaks have not been run.
 
 ## Confirmed architecture decisions
 - Cart additions and order creation reject dishes that conflict with the profile
@@ -70,10 +76,10 @@ Changed: `main.py`, `api/dependencies.py`, `core/config.py`, `database/session.p
 - Human review of the Phase 3 API and migration changes
 
 ## Pending work
-MCP, agent, web UI, deployment, evaluation with the 40 intents.
+Agent, web UI, deployment, evaluation with the 40 intents.
 
 ## Submission readiness
 See `docs/SUBMISSION_CHECKLIST.md`. Nothing is verified yet.
 
 ## Exact next phase
-Phase 5 — MCP server. MCP must not receive `TRUSTED_APPROVAL_KEY`.
+Phase 6: Genie agent as an MCP client. MCP must not receive `TRUSTED_APPROVAL_KEY`.

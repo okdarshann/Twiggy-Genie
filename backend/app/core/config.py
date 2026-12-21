@@ -24,6 +24,10 @@ class Settings(DatabaseSettings):
     eval_token_expire_minutes: int = Field(default=1440, gt=0)
     app_env: str = "development"
     cors_origins: str = ""
+    # MCP transport protection. Localhost is always allowed outside production.
+    mcp_public_url: str = "http://localhost:8000/mcp"
+    mcp_allowed_hosts: str = ""  # Extra Host values, comma separated.
+    mcp_allowed_origins: str = ""  # Browser origins allowed to call /mcp.
 
     @property
     def cors_origin_list(self) -> list[str]:

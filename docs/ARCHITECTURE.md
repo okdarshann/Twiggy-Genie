@@ -1,7 +1,7 @@
 # Architecture
 
 > Status: database, auth, profile, eval token, catalogue, carts, order tracking and the simulator
-> are **implemented**; confirmation, safety engine, MCP, agent and web are **planned**. Schema detail: [DATABASE.md](DATABASE.md).
+> are **implemented**; confirmation, safety engine and the MCP server ([MCP.md](MCP.md)) are implemented; agent and web are **planned**. Schema detail: [DATABASE.md](DATABASE.md).
 
 ## Implemented in Phase 2
 Catalogue columns are loaded by the import CLI from the official JSON. Public IDs resolve through
@@ -255,3 +255,9 @@ prevents duplicate transitions. Tracking calls the same function for the caller'
 ### Isolation
 Cart and order queries filter on the authenticated user ID. Foreign orders return 404. Composite
 foreign keys stop an order using another user's cart. The simulator is the one system-wide actor.
+
+## 15. MCP server (Phase 5)
+`app/mcp_server/transport.py` serves `POST /mcp` as a plain route (not a mounted app), stateless.
+It checks Host, Origin and the bearer token, then hands over to the official SDK.
+`tools.py` calls the same services as REST in-process; search, menu and preview reuse the REST
+response mapping. Diagram and security model: [MCP.md](MCP.md).

@@ -1,9 +1,10 @@
 import logging
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -60,12 +61,16 @@ def create_app() -> FastAPI:
     app.include_router(agent.router)
     mcp.install(app)  # POST /mcp
 
+    web = Path(__file__).resolve().parents[2] / "apps/web/dist"
+    app.mount("/assets", StaticFiles(directory=web / "assets", check_dir=False), name="assets")
+
+    @app.get("/", include_in_schema=False)
     @app.get("/genie", include_in_schema=False)
-    def genie() -> FileResponse:
-        return FileResponse(Path(__file__).resolve().parents[2] / "apps/web/index.html",
-                            headers={"Content-Security-Policy": "default-src 'self'; "
-                                     "script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-                                     "connect-src 'self'; frame-ancestors 'none'"})
+    def storefront() -> FileResponse:
+        if not (web / "index.html").is_file():
+            raise HTTPException(503, "Frontend not built: run npm run build in apps/web")
+        return FileResponse(web / "index.html", headers={"Content-Security-Policy":
+                            "default-src 'self'; frame-ancestors 'none'"})
     return app
 
 

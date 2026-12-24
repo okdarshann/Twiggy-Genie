@@ -6,15 +6,18 @@ ordering, dietary/allergen/budget/ETA constraints, explicit confirmation and inj
 
 ## Stack
 Python 3.12, FastAPI, PostgreSQL, SQLAlchemy 2.x, Alembic, Pydantic v2, pydantic-settings, uv,
-official MCP Python SDK (Streamable HTTP). Genie currently uses a standalone HTML/JavaScript page;
-the planned Next.js frontend is not built.
+official MCP Python SDK (Streamable HTTP), React 18 and Vite. The web client is in `apps/web`; a
+Next.js frontend is not built.
 
 ## Current phase
-Phase 6 (Genie agent, chat API and `/genie` page) implemented and verified on PostgreSQL 16:
+Phase 6 (Genie agent, chat API and web client) implemented and verified on PostgreSQL 16:
 `uv run pytest -q` (236 passed), including migration `0005` and agent/MCP confirmation tests using a
 scripted model. `GET /genie` returned 200 with a Content Security Policy. The real dataset is
-available and the Phase 5 MCP flow was previously verified against it. A live LLM provider and
-browser interaction have not been tested. Human review pending. Details and limits: `docs/AGENT.md`.
+available and the Phase 5 MCP flow was previously verified against it. The React/Vite client now
+opens to a responsive Genie chat layout, with restaurant browsing at `/explore`. Vite development
+sessions may use a temporary evaluation token; production builds retain sign-in. The frontend
+production build passed and the local browser showed the guest chat layout. A live LLM provider
+remains untested. Human review pending. Details and limits: `docs/AGENT.md`.
 
 ## Previous phase
 Phase 5 (authenticated Streamable HTTP MCP server with eight tools) implemented and verified

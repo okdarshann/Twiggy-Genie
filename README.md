@@ -18,14 +18,14 @@ AI-powered food ordering platform: Twiggy Commerce API, Twiggy MCP Server and Ge
 
 ## Technology stack
 Python 3.12, uv, FastAPI, PostgreSQL, SQLAlchemy 2.x, Alembic, Pydantic v2, pydantic-settings,
-official MCP Python SDK. The Genie page is a standalone HTML/JavaScript UI; a Next.js frontend is
+official MCP Python SDK, React 18 and Vite. The web client is in `apps/web`; a Next.js frontend is
 not built.
 
 ## System architecture
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Prerequisites
-Python 3.12, [uv](https://docs.astral.sh/uv/), Git. PostgreSQL 16 (or Docker). Node.js is needed later.
+Python 3.12, [uv](https://docs.astral.sh/uv/), Git and Node.js. PostgreSQL 16 (or Docker).
 
 ## Installation and local setup
 ```bash
@@ -58,11 +58,25 @@ Mapping: `config/import_mapping.json`. Any invalid record blocks the whole impor
 Field details and data cautions: [docs/DATABASE.md](docs/DATABASE.md).
 
 ## Frontend and backend execution commands
+Start PostgreSQL and apply migrations first, then run the API and web client in separate terminals:
+
 ```bash
-uv run uvicorn app.main:app --reload    # http://localhost:8000/docs
+# Terminal 1, from the repository root
+uv run uvicorn app.main:app --app-dir backend --reload
+
+# Terminal 2
+cd apps/web
+npm install
+npm run dev
 ```
-Open `http://localhost:8000/genie` for the chat page. Configure `LLM_API_KEY` and `AGENT_MODEL`
-in `.env`; `MCP_SERVER_URL` must point to this server's `/mcp` endpoint.
+
+Open `http://localhost:5173` for the React storefront; its Vite dev server proxies `/api` to the
+API at `http://localhost:8000`. The homepage is Genie, and restaurant browsing is at `/explore`.
+In Vite development only, a browser without a saved session receives a temporary evaluation token
+for a vegetarian Bengaluru profile with a ₹500 budget. The token stays in that tab's
+`sessionStorage`; production builds still require sign-in. Configure `LLM_API_KEY` and `AGENT_MODEL`
+in `.env` to enable live Genie responses. `MCP_SERVER_URL` must point to this server's `/mcp`
+endpoint.
 
 ## Tests
 ```bash

@@ -1,0 +1,12 @@
+.xb-orb{--s:40px;position:relative;display:block;flex:none;width:var(--s);height:var(--s);perspective:calc(var(--s) * 3);transition:transform .25s}
+.xb-orb:hover{transform:scale(1.08)}
+.xb-orb-sh{position:absolute;left:16%;bottom:calc(var(--s) * -.14);width:68%;height:calc(var(--s) * .1);border-radius:50%;background:radial-gradient(closest-side,rgba(15,23,42,.45),transparent);animation:xbSh 4.8s ease-in-out infinite}
+.xb-orb-b{position:absolute;inset:0;clip-path:url(#xb-rounded-hex);background:radial-gradient(circle at 34% 26%,#ffb15c 0,#ff8124 30%,#e85a08 64%,#8f2e00 100%);box-shadow:inset 0 calc(var(--s) * -.07) calc(var(--s) * .14) rgba(2,15,31,.48);animation:xbFl 4.8s ease-in-out infinite}
+.xb-orb-f{position:absolute;inset:0}
+.xb-eye{position:absolute;top:39%;width:12.5%;height:24%;border-radius:999px;background:#fff;transition:transform .1s}
+.xb-e1{left:28%}
+.xb-e2{right:28%}
+.xb-orb.blink .xb-eye{transform:scaleY(.1)}
+@keyframes xbFl{50%{translate:0 calc(var(--s) * -.045)}}
+@keyframes xbSh{50%{transform:scale(.82);opacity:.6}}
+@media(prefers-reduced-motion:reduce){.xb-orb-b,.xb-orb-sh{animation:none}}

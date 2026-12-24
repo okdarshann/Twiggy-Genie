@@ -14,10 +14,12 @@ Phase 6 (Genie agent, chat API and web client) implemented and verified on Postg
 `uv run pytest -q` (236 passed), including migration `0005` and agent/MCP confirmation tests using a
 scripted model. `GET /genie` returned 200 with a Content Security Policy. The real dataset is
 available and the Phase 5 MCP flow was previously verified against it. The React/Vite client now
-opens to a responsive Genie chat layout, with restaurant browsing at `/explore`. Vite development
-sessions may use a temporary evaluation token; production builds retain sign-in. The frontend
-production build passed and the local browser showed the guest chat layout. A live LLM provider
-remains untested. Human review pending. Details and limits: `docs/AGENT.md`.
+contains only a public Twiggy landing page and Genie chat at `/genie`. When no token is saved, all
+environments request a guest evaluation token with a fixed vegetarian, Bengaluru, ₹500 profile and
+no allergens recorded. There is no sign-in or profile-settings screen; the UI warns users not to
+rely on Genie for allergen avoidance. The frontend production build passed; a browser smoke test
+confirmed the landing-to-chat query handoff and wildcard redirect to the landing page. A live LLM
+provider remains untested. Human review pending. Details and limits: `docs/AGENT.md`.
 
 ## Previous phase
 Phase 5 (authenticated Streamable HTTP MCP server with eight tools) implemented and verified

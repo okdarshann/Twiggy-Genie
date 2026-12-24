@@ -1,0 +1,136 @@
+.lp{--ember:#c2410c;--deep:#8f2d0a;--peach:#ffeadc;--ink:#2b1a12;--line:#f0ddd0;color:var(--ink);background:#fff}
+.lp-wrap{width:min(1140px,100% - 32px);margin-inline:auto}
+.lp h1,.lp h2,.lp h3,.lp-logo{font-family:Manrope,sans-serif;line-height:1.15;letter-spacing:-.02em}
+.lp section.lp-wrap{margin-top:72px}
+.lp-hero{background:linear-gradient(150deg,var(--ember),var(--deep));color:#fff;padding-bottom:56px}
+.lp-nav{display:flex;align-items:center;gap:28px;padding:22px 0}
+.lp-nav .lp-logo{margin-right:auto}
+.lp-logo{font-size:28px;font-weight:800}
+.lp-nav button{background:none;border:0;color:inherit;font-weight:600}
+.lp-btn{background:#fff;color:var(--deep);padding:11px 24px;border-radius:999px;font-weight:700}
+.lp-intro{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center;padding:28px 0 48px}
+.lp-intro h1{font-size:clamp(36px,6vw,64px);margin:0 0 14px}
+.lp-search{display:flex;flex-wrap:wrap;gap:8px;background:#fff;padding:8px;border-radius:16px;margin-top:28px;box-shadow:0 18px 40px rgba(60,18,0,.28)}
+.lp-search select,.lp-search input{border:1px solid var(--line);border-radius:10px;padding:13px;color:var(--ink);background:#fff}
+.lp-search input{flex:1;min-width:150px}
+.lp-search button{border:0;border-radius:10px;background:var(--ember);color:#fff;padding:13px 28px;font-weight:700}
+.lp-pic{display:block;background:var(--peach) center/cover no-repeat;border-radius:16px}
+.lp-hero-pic{aspect-ratio:4/3;border-radius:28px}
+.lp-services{display:grid;grid-template-columns:1.6fr 1fr;gap:18px}
+.lp-service{display:flex;flex-direction:column;justify-content:space-between;gap:16px;background:#fff;color:var(--ink);border-radius:24px;padding:24px;box-shadow:0 14px 32px rgba(60,18,0,.22)}
+.lp-service h2,.lp-service p{margin:0}
+.lp-service h2{color:var(--deep)}
+.lp-service .lp-pic{height:150px}
+.lp-row{display:grid;grid-auto-flow:column;gap:22px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.lp-row::-webkit-scrollbar{display:none}
+.lp-foods{grid-auto-columns:120px}
+.lp-foods button{display:grid;gap:10px;justify-items:center;background:none;border:0;color:inherit;padding:0;font-weight:600}
+.lp-foods .lp-pic{width:120px;height:120px;border-radius:50%}
+.lp-groceries{grid-auto-columns:150px;text-align:center;font-weight:600}
+.lp-groceries .lp-pic{height:170px;margin-bottom:10px}
+.lp-places{grid-auto-columns:minmax(250px,1fr)}
+.lp-places a{display:grid;gap:4px}
+.lp-places .lp-pic{height:170px;margin-bottom:6px}
+.lp-app{display:grid;grid-template-columns:1.5fr 1fr;gap:24px;align-items:center;background:var(--ink);color:#fff;border-radius:24px;padding:36px}
+.lp-app .lp-pic{height:200px}
+.lp-cities{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.lp-cities button{background:#fff;border:1px solid var(--line);border-radius:12px;padding:17px;color:inherit;font-weight:600}
+.lp-cities button:hover{border-color:var(--ember);color:var(--ember)}
+.lp-footer{background:var(--ink);color:#f6e6dc;margin-top:72px;padding:48px 0}
+.lp-footer>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:32px}
+.lp-footer a{display:block;margin-top:8px}
+.lp a:focus-visible,.lp button:focus-visible,.lp select:focus-visible{outline:3px solid #ffb347;outline-offset:2px}
+@media(max-width:760px){.lp-intro,.lp-services,.lp-app{grid-template-columns:1fr}.lp-nav button{display:none}}
+
+/* bigger logo */
+.lp-nav .lp-logo{font-size:44px;letter-spacing:-.04em}
+
+/* sparkles around Ask Genie */
+.lp-spark{position:relative;animation:lp-glow 2.4s ease-in-out infinite}
+.lp-spark::before,.lp-spark::after{content:'✦';position:absolute;color:#ffd166;animation:lp-twinkle 1.6s ease-in-out infinite}
+.lp-spark::before{top:-16px;left:-12px;font-size:22px}
+.lp-spark::after{right:-14px;bottom:-12px;font-size:16px;animation-delay:.8s}
+@keyframes lp-twinkle{0%,100%{opacity:.25;transform:scale(.6)}50%{opacity:1;transform:scale(1.15) rotate(25deg)}}
+@keyframes lp-glow{0%,100%{box-shadow:0 0 0 0 rgba(255,209,102,.7)}50%{box-shadow:0 0 18px 5px rgba(255,209,102,.55)}}
+
+/* phone drawing in the app banner */
+.lp-phone{justify-self:center;display:flex;flex-direction:column;align-items:center;gap:10px;width:190px;height:230px;margin-bottom:-36px;padding:22px 14px 0;border:7px solid #5a463b;border-bottom:0;border-radius:32px 32px 0 0;background:#fff8f3;color:#2b1a12;font-size:12px}
+.lp-phone .xb-orb{--s:52px;margin-bottom:6px}
+.lp-phone p{margin:0;padding:8px 10px;border-radius:12px;background:#ffeadc}
+.lp-phone p:first-of-type{align-self:flex-end;background:#c2410c;color:#fff}
+
+/* floating Genie orb */
+.lp-orb{position:fixed;right:24px;bottom:24px;z-index:20;display:grid;place-items:center;width:112px;height:112px;border-radius:50%;background:#fff;box-shadow:none;transform-origin:50% 100%;animation:lp-jump 7s ease-in-out infinite}
+.lp-orb .xb-orb{--s:82px}
+.lp-orb .xb-orb-sh{display:none}
+@keyframes lp-jump{
+  0%,80%,100%{transform:none}
+  83%{transform:scale(1.12,.86)}
+  87%{transform:translateY(-46px) scale(.94,1.08)}
+  91%{transform:scale(1.1,.9)}
+  94%{transform:translateY(-18px)}
+  97%{transform:scale(1.03,.97)}
+}
+@media(max-width:760px){.lp-orb{width:80px;height:80px;right:16px;bottom:16px}.lp-orb .xb-orb{--s:58px}}
+@media(prefers-reduced-motion:reduce){.lp-orb{animation:none}}
+
+/* Genie advert */
+.lp-ad{grid-template-columns:1.3fr 1fr;gap:32px;padding:48px}
+.lp-ad h2{font-size:clamp(30px,4vw,46px);margin:0 0 14px}
+.lp-ad p{font-size:17px;max-width:46ch}
+.lp-ad ul{margin:0 0 28px;padding:0;list-style:none}
+.lp-ad li{margin-top:10px;font-weight:600}
+.lp-ad li::before{content:'✦';color:#ffd166;margin-right:10px}
+.lp-ad .lp-btn{display:inline-block}
+.lp-ad small{display:block;margin-top:14px;opacity:.75}
+.lp-device{justify-self:center;width:270px;padding:10px;border-radius:46px;background:#0f0b09;border:2px solid #6b5448}
+.lp-screen{display:flex;flex-direction:column;gap:9px;height:530px;padding:10px 12px 14px;border-radius:36px;background:#fff8f3;color:#2b1a12}
+.lp-notch{align-self:center;width:84px;height:22px;border-radius:20px;background:#0f0b09}
+.lp-screen header{display:flex;align-items:center;gap:8px;padding:4px 0 10px;border-bottom:1px solid #f0ddd0;font-size:14px}
+.lp-screen header .xb-orb{--s:30px}
+.lp-screen p{align-self:flex-start;max-width:85%;margin:0;padding:9px 12px;border-radius:14px;background:#ffeadc;font-size:12px}
+.lp-screen p.me{align-self:flex-end;background:#c2410c;color:#fff}
+.lp-screen p.dish{display:flex;justify-content:space-between;width:85%;background:#fff;border:1px solid #f0ddd0}
+.lp-screen em{padding:10px;border-radius:12px;background:#c2410c;color:#fff;text-align:center;font-size:12px;font-weight:700;font-style:normal}
+.lp-type{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding:6px 6px 6px 14px;border:1px solid #f0ddd0;border-radius:30px;background:#fff;font-size:12px;color:#8a786d}
+.lp-type span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#c2410c;color:#fff}
+@media(max-width:760px){.lp-ad{grid-template-columns:1fr;padding:28px 20px}}
+@media(prefers-reduced-motion:reduce){.lp-spark,.lp-spark::before,.lp-spark::after,.lp-orb{animation:none}}
+
+/* category rows fill the full width */
+.lp-groceries{grid-auto-columns:minmax(150px,1fr)}
+.lp-groceries .lp-pic{height:auto;aspect-ratio:1}
+.lp-foods{grid-auto-columns:minmax(120px,1fr)}
+.lp-foods .lp-pic{width:100%;height:auto;aspect-ratio:1}
+
+/* dark orange frame around the pictures */
+.lp-foods .lp-pic,.lp-groceries .lp-pic,.lp-places .lp-pic{
+  border:3px solid #c2410c;
+  padding:4px;
+  background-color:#fff;
+  background-origin:content-box;
+  background-clip:content-box;
+}
+
+/* food plates on both sides of the top section */
+.lp-hero{position:relative;overflow:hidden}
+.lp-hero::before,.lp-hero::after{
+  content:'';position:absolute;top:140px;width:340px;height:340px;
+  border-radius:50%;border:12px solid #fff;
+  background:#fff center/cover no-repeat;
+  box-shadow:0 24px 48px rgba(60,18,0,.35);
+  pointer-events:none;
+}
+.lp-hero::before{left:min(-70px,calc((100% - 1140px)/2 - 340px));background-image:url(/assets/landing/vegetables.jpg)}
+.lp-hero::after{right:min(-70px,calc((100% - 1140px)/2 - 340px));background-image:url(/assets/landing/biryani.jpg)}
+@media(max-width:1279px){.lp-hero::before,.lp-hero::after{display:none}}
+
+/* left plate higher, right plate lower */
+.lp-hero::before{top:80px}
+.lp-hero::after{top:auto;bottom:60px}
+@media(max-width:1339px){.lp-hero::before,.lp-hero::after{display:none}}
+
+/* logo */
+.lp-logo{display:flex;align-items:center;gap:12px}
+.lp-logo img{width:56px;height:56px;padding:4px;border-radius:16px;background:#fff}
+.lp-nav .lp-logo{font-size:38px}

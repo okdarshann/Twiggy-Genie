@@ -71,12 +71,13 @@ npm run dev
 ```
 
 Open `http://localhost:5173` for the React storefront; its Vite dev server proxies `/api` to the
-API at `http://localhost:8000`. The homepage is Genie, and restaurant browsing is at `/explore`.
-In Vite development only, a browser without a saved session receives a temporary evaluation token
-for a vegetarian Bengaluru profile with a ₹500 budget. The token stays in that tab's
-`sessionStorage`; production builds still require sign-in. Configure `LLM_API_KEY` and `AGENT_MODEL`
-in `.env` to enable live Genie responses. `MCP_SERVER_URL` must point to this server's `/mcp`
-endpoint.
+API at `http://localhost:8000`. The homepage is the Twiggy landing page and Genie chat is at
+`/genie`. When no token is saved, the client requests a guest evaluation token in every
+environment. Its fixed profile is vegetarian, Bengaluru, ₹500, with no allergens recorded; the
+token stays in that tab's `sessionStorage`. There is no sign-in or profile-settings screen. Do not
+rely on Genie to avoid allergens; verify ingredients with restaurants. Configure `LLM_API_KEY` and
+`AGENT_MODEL` in `.env` to enable live Genie responses. `MCP_SERVER_URL` must point to this server's
+`/mcp` endpoint.
 
 ## Tests
 ```bash

@@ -1,0 +1,22 @@
+hero.jpg | GracinhaMarco Abundo | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Vegetarian_Curry.jpeg
+food.jpg | Yuvraj Singh 97 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg
+grocery.jpg | Billy Hathorn | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Westside_Market_in_Manhattan,_NYC_IMG_5615.JPG
+app.jpg | fr:Utilisateur:Nataraja - Utilisateur:Nataraja on French wikipedia | CC BY-SA 1.0 | https://commons.wikimedia.org/wiki/File:Dabba.jpg
+north-indian.jpg | Dheerajk88 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Chole_Bhature_from_Nagpur.JPG
+south-indian.jpg | Vee Satayamas from Bangkok, Thailand | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Dosa_at_Sri_Ganesha_Restauran,_Bangkok_(44570742744).jpg
+biryani.jpg | Mahi Tatavarty | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:%22Hyderabadi_Dum_Biryani%22.jpg
+pizza.jpg | igorovsyannykov | CC0 | https://commons.wikimedia.org/wiki/File:Pizza-3007395.jpg
+burger.jpg | Hongreddotbrewhouse | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:RedDot_Burger.jpg
+chinese.jpg | Peachyeung316 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Homemade_Chow_mein_with_shrimps_and_meat_with_a_choy_and_Choung.jpg
+dessert.jpg | Sapra5379 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Gulab-jamun-wallpaper-1.jpg
+street-food.jpg | Sruthi612 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Pani_Puri1.JPG
+vegetables.jpg | Jasper Greek Golangco | Copyrighted free use | https://commons.wikimedia.org/wiki/File:Marketvegetables.jpg
+fruits.jpg | روتانا | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:Fruit_Platter-_Seasonal_Fruits.jpg
+dairy-and-eggs.jpg | Alexschneider250 | CC0 | https://commons.wikimedia.org/wiki/File:DairyProductsGermany.jpg
+rice-and-atta.jpg | China News Service | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:20201102.Hengnan.Hybrid_rice_Sanyou-1.6.jpg
+masalas.jpg | Photo taken by Bertrand Devouard | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Spices1.jpg
+snacks.jpg | No machine-readable author provided. J.P.Lon~commonswiki assumed (based on copyright claims). | Public domain | https://commons.wikimedia.org/wiki/File:Bombaymix.jpg
+restaurant-1.jpg | Mcg2132 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Barbieri_-_ViaSophia25668.jpg
+restaurant-2.jpg | Biswarup Ganguly | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Pranjal_Dhaba_-_National_Highway_76_-_Shivrajpur_-_Shankargarh_-_Allahabad_2014-07-04_5674.JPG
+restaurant-3.jpg | Arnaud 25 | Public domain | https://commons.wikimedia.org/wiki/File:Caf%C3%A9_de_Flore.jpg
+restaurant-4.jpg | by bigmick | CC BY-SA 2.0 | https://commons.wikimedia.org/wiki/File:Swedish_buffet-Sm%C3%B6rg%C3%A5sbord-01.jpg

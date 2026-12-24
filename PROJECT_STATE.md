@@ -18,8 +18,13 @@ contains only a public Twiggy landing page and Genie chat at `/genie`. When no t
 environments request a guest evaluation token with a fixed vegetarian, Bengaluru, ₹500 profile and
 no allergens recorded. There is no sign-in or profile-settings screen; the UI warns users not to
 rely on Genie for allergen avoidance. The frontend production build passed; a browser smoke test
-confirmed the landing-to-chat query handoff and wildcard redirect to the landing page. A live LLM
-provider remains untested. Human review pending. Details and limits: `docs/AGENT.md`.
+confirmed the landing-to-chat query handoff and wildcard redirect to the landing page. The landing
+page now has a responsive orange hero with a city-aware search form and floating city menu, three
+service cards, and burger/pizza cut-outs on larger screens; the lower sections and floating orb
+with page scroll progress remain. Build, desktop/mobile browser checks, image loading, and the
+search-to-Genie handoff passed. The orb SVG artwork was updated and rendered in both landing-page
+orb instances; the web build passed. A live LLM provider remains untested. Human review pending.
+Details and limits: `docs/AGENT.md`.
 
 ## Previous phase
 Phase 5 (authenticated Streamable HTTP MCP server with eight tools) implemented and verified

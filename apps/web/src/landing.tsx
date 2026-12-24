@@ -36,40 +36,113 @@ function CityPicker({ value, onChange }: { value: string; onChange: (city: strin
 
 export function Landing() {
   const nav = useNavigate()
-  const [city, setCity] = useState(CITIES[0]), [q, setQ] = useState('')
+  const [city, setCity] = useState(CITIES[0])
+  const [q, setQ] = useState('')
+  const [scrollProgress, setScrollProgress] = useState(0)
+
+  useEffect(() => {
+    const updateScrollProgress = () => {
+      const scrollRoot = document.scrollingElement ?? document.documentElement
+      const maxScroll = scrollRoot.scrollHeight - window.innerHeight
+      const progress = maxScroll > 0 ? scrollRoot.scrollTop / maxScroll : 0
+      setScrollProgress(Math.min(1, Math.max(0, progress)))
+    }
+
+    updateScrollProgress()
+    window.addEventListener('scroll', updateScrollProgress, { passive: true })
+    window.addEventListener('resize', updateScrollProgress)
+
+    return () => {
+      window.removeEventListener('scroll', updateScrollProgress)
+      window.removeEventListener('resize', updateScrollProgress)
+    }
+  }, [])
+
+  const ringLength = 2 * Math.PI * 52
   const ask = (what: string, where = city) => nav('/genie?' + new URLSearchParams({ q: `${what} in ${where}` }))
   const search = (e: FormEvent) => { e.preventDefault(); ask(q.trim() || 'Food') }
 
   return <div className="lp">
-    <section className="lp-hero">
+    <section className="lp-hero lp-hero-home">
       <header className="lp-wrap lp-nav">
-        <span className="lp-logo"><img src="/assets/twiggy-logo.png" alt="" />Twiggy</span>
-        <button type="button" onClick={() => jump('cities')}>Cities</button>
-        <button type="button" onClick={() => jump('app')}>Get the app</button>
-        <Link to="/genie" className="lp-btn lp-spark">Ask Genie</Link>
+        <span className="lp-logo">
+          <img src="/assets/twiggy-logo.png" alt="" />
+          Twiggy
+        </span>
+
+        <nav className="lp-home-links" aria-label="Main navigation">
+          <button type="button" onClick={() => jump('cities')}>Cities</button>
+          <button type="button" onClick={() => jump('app')}>Get the app</button>
+          <Link to="/genie" className="lp-btn lp-spark">Ask Genie</Link>
+        </nav>
       </header>
 
-      <div className="lp-wrap lp-intro">
-        <div>
-          <h1>Hungry? Tell Twiggy.</h1>
-          <p>Tell Genie what you feel like eating, and it will find it for you. No allergens are recorded for the guest profile; verify ingredients with restaurants.</p>
-          <form className="lp-search" onSubmit={search}>
-            <select aria-label="City" value={city} onChange={e => setCity(e.target.value)}>{CITIES.map(c => <option key={c}>{c}</option>)}</select>
-            <input aria-label="Search" placeholder="Restaurant or cuisine" value={q} onChange={e => setQ(e.target.value)} />
-            <button>Ask</button>
-          </form>
-        </div>
-        <div className="lp-pic lp-hero-pic" style={img('hero')} />
-      </div>
+      <img className="lp-food lp-food-burger" src="/assets/landing/burger-hero.png" alt="" />
+      <img className="lp-food lp-food-pizza" src="/assets/landing/pizza-hero.png" alt="" />
 
-      <div className="lp-wrap lp-services">
-        <Link to="/genie" className="lp-service lp-main">
-          <div><h2>Food delivery</h2><p>Order from restaurants near you</p></div>
-          <div className="lp-pic" style={img('food')} />
-        </Link>
-        <div className="lp-service">
-          <div><h2>Groceries</h2><p>Coming soon</p></div>
-          <div className="lp-pic" style={img('grocery')} />
+      <div className="lp-wrap lp-home-content">
+        <div className="lp-home-heading">
+          <span className="lp-home-tag">✦ MEET TWIGGY GENIE · AI FOOD ASSISTANT</span>
+          <h1>
+            Craving something tasty?
+            <span> Twiggy Genie serves it.</span>
+          </h1>
+          <p>
+            Tell Genie what you’re craving. It finds the dishes, fills your cart
+            and orders only when you say yes.
+          </p>
+        </div>
+
+        <form className="lp-search lp-home-search" onSubmit={search}>
+          <CityPicker value={city} onChange={setCity} />
+
+          <div className="lp-home-query">
+            <input
+              type="search"
+              aria-label="Search restaurant, food or groceries"
+              placeholder="Search for restaurant, food or more"
+              value={q}
+              onChange={e => setQ(e.target.value)}
+            />
+            <button type="submit" aria-label="Search">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="10.8" cy="10.8" r="6.8" fill="none" stroke="currentColor" strokeWidth="2" />
+                <path d="m16 16 5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
+        </form>
+
+        <div className="lp-home-services">
+          <Link to="/genie" className="lp-home-card lp-card-food">
+            <div className="lp-home-card-content">
+              <h2>FOOD DELIVERY</h2>
+              <p>FROM RESTAURANTS</p>
+              <span className="lp-home-card-tag">Discover delicious food</span>
+            </div>
+            <div className="lp-home-card-image" style={img('food')} aria-hidden="true" />
+            <span className="lp-home-card-arrow" aria-hidden="true">→</span>
+          </Link>
+
+          <div className="lp-home-card lp-card-grocery">
+            <div className="lp-home-card-content">
+              <h2>GROCERIES</h2>
+              <p>FRESH EVERYDAY ESSENTIALS</p>
+              <span className="lp-home-card-tag">Coming soon</span>
+            </div>
+            <div className="lp-home-card-image" style={img('grocery')} aria-hidden="true" />
+            <span className="lp-home-card-arrow" aria-hidden="true">→</span>
+          </div>
+
+          <Link to="/genie" className="lp-home-card lp-card-dineout">
+            <div className="lp-home-card-content">
+              <h2>DINE OUT</h2>
+              <p>EXPLORE LOCAL RESTAURANTS</p>
+              <span className="lp-home-card-tag">Explore your favourites</span>
+            </div>
+            <div className="lp-home-card-image" style={img('restaurant-1')} aria-hidden="true" />
+            <span className="lp-home-card-arrow" aria-hidden="true">→</span>
+          </Link>
         </div>
       </div>
     </section>
@@ -125,7 +198,20 @@ export function Landing() {
       <div className="lp-cities">{CITIES.map(c => <button type="button" key={c} onClick={() => ask('Food', c)}>Food delivery in {c}</button>)}</div>
     </section>
 
-<Link to="/genie" className="lp-orb" aria-label="Ask Twiggy Genie"><GenieOrb /></Link>
+<Link to="/genie" className="lp-orb" aria-label="Ask Twiggy Genie">
+  <svg className="lp-orb-progress" viewBox="0 0 112 112" aria-hidden="true">
+    <circle className="lp-orb-progress-track" cx="56" cy="56" r="52" />
+    <circle
+      className="lp-orb-progress-value"
+      cx="56"
+      cy="56"
+      r="52"
+      strokeDasharray={ringLength}
+      strokeDashoffset={ringLength * (1 - scrollProgress)}
+    />
+  </svg>
+  <GenieOrb />
+</Link>
     <footer className="lp-footer">
       <div className="lp-wrap">
         <div><span className="lp-logo"><img src="/assets/twiggy-logo.png" alt="" />Twiggy</span><p>© {new Date().getFullYear()} Twiggy</p></div>

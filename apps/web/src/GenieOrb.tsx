@@ -1,13 +1,16 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
+import orbSvg from './genie-orb.svg?raw'
 import './genie-orb.css'
 
 export function GenieOrb() {
   const ref = useRef<HTMLSpanElement>(null)
+  // unique gradient ids, so several orbs on one page don't clash
+  const id = 'xb' + useId().replace(/\W/g, '')
+  const svg = orbSvg.replace(/(id="|url\(#)xb/g, `$1${id}`)
 
   useEffect(() => {
     const orb = ref.current!
     const body = orb.querySelector<HTMLElement>('.xb-orb-b')!
-    const face = orb.querySelector<HTMLElement>('.xb-orb-f')!
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     const clamp = (v: number) => Math.max(-1, Math.min(1, v))
     let tx = 0, ty = 0, cx = 0, cy = 0, last = 0, nextIdle = 0
@@ -40,7 +43,7 @@ export function GenieOrb() {
       }
       cx += (tx - cx) * 0.1
       cy += (ty - cy) * 0.1
-      face.style.transform = `translate(${cx * 9}%, ${cy * 7}%)`
+      orb.querySelector('.xb-orb-f')?.setAttribute('transform', `translate(${cx * 36} ${cy * 22})`)
       if (!calm) body.style.transform = `rotateY(${cx * 9}deg) rotateX(${-cy * 8}deg)`
     }
     raf = requestAnimationFrame(frame)
@@ -56,20 +59,8 @@ export function GenieOrb() {
 
   return (
     <span className="xb-orb" ref={ref} aria-hidden="true">
-      <svg width="0" height="0" style={{ position: 'absolute' }}>
-        <defs>
-          <clipPath id="xb-rounded-hex" clipPathUnits="objectBoundingBox">
-            <path d="M .42 .045 Q .5 0 .58 .045 L .91 .215 Q .98 .25 .98 .33 L .98 .67 Q .98 .75 .91 .785 L .58 .955 Q .5 1 .42 .955 L .09 .785 Q .02 .75 .02 .67 L .02 .33 Q .02 .25 .09 .215 Z" />
-          </clipPath>
-        </defs>
-      </svg>
       <i className="xb-orb-sh" />
-      <span className="xb-orb-b">
-        <span className="xb-orb-f">
-          <i className="xb-eye xb-e1" />
-          <i className="xb-eye xb-e2" />
-        </span>
-      </span>
+      <span className="xb-orb-b" dangerouslySetInnerHTML={{ __html: svg }} />
     </span>
   )
 }

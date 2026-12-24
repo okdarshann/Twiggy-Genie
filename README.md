@@ -79,6 +79,11 @@ rely on Genie to avoid allergens; verify ingredients with restaurants. Configure
 `AGENT_MODEL` in `.env` to enable live Genie responses. `MCP_SERVER_URL` must point to this server's
 `/mcp` endpoint.
 
+The responsive landing page uses a centered orange hero with a city-aware search form and floating
+city menu, three service cards, and burger/pizza cut-outs on larger screens. Its floating Genie orb
+shows overall page scroll progress. The animated orb uses the SVG artwork in
+`apps/web/src/genie-orb.svg`. Search submissions continue into the Genie chat.
+
 ## Tests
 ```bash
 uv run pytest

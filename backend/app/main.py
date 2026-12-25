@@ -70,7 +70,8 @@ def create_app() -> FastAPI:
         if not (web / "index.html").is_file():
             raise HTTPException(503, "Frontend not built: run npm run build in apps/web")
         return FileResponse(web / "index.html", headers={"Content-Security-Policy":
-                            "default-src 'self'; frame-ancestors 'none'"})
+                            "default-src 'self'; style-src 'self' https://fonts.googleapis.com; "
+                            "font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'"})
     return app
 
 

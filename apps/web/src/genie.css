@@ -96,3 +96,10 @@
 .gnx-bill details{margin-top:8px}
 .gnx-bill summary{cursor:pointer}
 .gnx-bill footer a{color:#ff9a5c;font-weight:700}
+
+.gnx-confirm>div{display:flex;flex-wrap:wrap;gap:8px}
+.gnx .gnx-confirm button{cursor:pointer;color:#fff}
+.gnx .gnx-confirm button.alt{background:none;border:1px solid var(--line);color:var(--text)}
+.gnx-cards>button{width:180px;align-content:start;overflow:hidden}
+.gnx-pic{display:block;height:110px;margin:-10px -14px 8px;background-size:cover;background-position:center}
+.gnx-thumb{display:inline-block;width:34px;height:34px;margin-right:8px;border-radius:6px;vertical-align:middle;background-size:cover;background-position:center}

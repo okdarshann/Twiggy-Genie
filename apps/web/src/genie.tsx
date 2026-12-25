@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, useGet, useAct, J, token } from './api'
 import { GenieOrb } from './GenieOrb'
+import { photo } from './food'
 import { Basket } from './basket'
 import './genie.css'
 
@@ -141,19 +142,28 @@ export function Genie() {
           {m.data?.map((c: J, k: number) => <div className="gnx-cards" key={k}>
             {c.tool === 'search_restaurants' && c.result.items?.slice(0, 3).map((r: J) =>
               <button type="button" key={r.id} disabled={a.busy} onClick={() => say(`Show me the menu of ${r.name}`)}>
+                <i className="gnx-pic" style={photo(r.name)} aria-hidden="true" />
                 <b>{r.name}</b><small>★ {r.rating}, {r.estimated_eta_minutes ?? '—'} min</small>
               </button>)}
             {c.tool === 'get_menu' && picks(c.result.dishes ?? [], m.message).map((d: J) =>
               <button type="button" key={d.id} disabled={a.busy}
-                onClick={() => say(`Add 1 ${d.name} from ${c.result.restaurant.name} to my cart and show the order preview`)}>
+                onClick={() => say(`Add 1 ${d.name} (₹${d.price}) from ${c.result.restaurant.name} to my cart and show the order preview`)}>
+                <i className="gnx-pic" style={photo(d.name)} aria-hidden="true" />
                 <b>{d.name}</b><small>₹{d.price} · Order</small>
               </button>)}
           </div>)}
         </div>)}
         {a.busy && <Thinking />}
-        {pending && !pending.high_value && <div className="gnx-confirm">
-          <span>Check your basket, then confirm the order.</span>
-          <button type="button" disabled={a.busy} onClick={() => send('/agent/confirm', { conversation_id: cid, preview_id: pending.preview_id }, 'Confirm order')}>Confirm order</button>
+        {pending && !a.busy && <div className="gnx-confirm">
+          <span>{pending.high_value ? 'This order needs a separate approval.' : 'Add something else, or pay cash when it arrives.'}</span>
+          <div>
+            <button type="button" className="alt" onClick={addMore}>Add more items</button>
+            {!pending.high_value && <button type="button" onClick={() => send('/agent/confirm', { conversation_id: cid, preview_id: pending.preview_id }, 'Pay bill on delivery')}>Pay bill on delivery</button>}
+          </div>
+        </div>}
+        {!pending && !a.busy && last?.placed && <div className="gnx-confirm">
+          <span>Your order is in. Anything else?</span>
+          <div><button type="button" onClick={newChat}>Start a new order</button></div>
         </div>}
         <div ref={end} />
       </div></div>}

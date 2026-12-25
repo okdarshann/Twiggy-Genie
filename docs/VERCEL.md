@@ -2,11 +2,18 @@
 
 ## Deployment shape
 
-Vercel detects the FastAPI entry point from `[tool.vercel]` in `pyproject.toml`. Its build script
-installs the web lockfile and builds Vite into `apps/web/dist`; `vercel.json` includes those files
-with the Python Function. The existing FastAPI app serves `/`, `/genie`, and `/assets`, and handles
-the `/api/*` routes and exact `/mcp` path. React uses `HashRouter`, so client routes do not need
-fallback rewrites. The API, MCP endpoint, and frontend stay on one origin.
+`vercel.json` defines two services: `app` at the repository root with the FastAPI entry point,
+and `web` at `apps/web` using Vite. Vercel builds each service from its own root. The public
+rewrites send `/api/*`, `/mcp`, `/health`, `/openapi.json`, `/docs*`, and `/redoc*` to `app`; the
+last catch-all sends every other path to `web`. React uses `HashRouter`, so it needs no path-based
+SPA fallback beyond that catch-all.
+
+The browser calls `/api` with same-origin relative URLs. That is a client-side request through the
+public rewrite, so `web` has no server-side function that could use an internal service binding.
+The FastAPI agent calls `/mcp` and `/api/orders/approve` on its own `app` service using
+`MCP_SERVER_URL`; these are self-calls, not calls from `app` to `web`. The proposed config therefore
+has no binding. Confirm this choice before treating the Services config as final, especially if
+Vercel supports a useful `app`-to-`app` binding for these self-calls.
 
 The app's MCP transport is stateless Streamable HTTP. Set both `MCP_PUBLIC_URL` and `MCP_SERVER_URL`
 to the deployed HTTPS `/mcp` URL. `MCP_PUBLIC_URL` supplies the exact Host and Origin accepted by
@@ -95,13 +102,11 @@ progression needs an always-on worker or a different durable scheduling design.
 
 - No Vercel deployment or Vercel-runtime build was run. Local tests exercise the FastAPI app and
   ASGI streaming, not Vercel's bundler, CDN promotion, function lifecycle, or live Neon networking.
-- If `apps/web/dist/index.html` is absent from the function bundle, the root route returns 503;
-  `includeFiles` is present to address the computed `FileResponse` path.
-- The Vercel Python bundle includes the application's runtime package and static assets. A bundle
-  size limit, a Vercel build-command change, or changes to Vercel's FastAPI static-file handling
-  could prevent the build or asset serving.
+- The `web` service must build and serve its own Vite output, while API and MCP rewrites must reach
+  the FastAPI service. A Vercel Services routing or build behavior change could break either path.
 - Leaving `MCP_SERVER_URL` on its local default breaks Genie tool calls. A mismatched MCP URL,
-  Host, or Origin fails closed at `/mcp`.
+  Host, or Origin fails closed at `/mcp`. Public self-calls may also be blocked by Vercel Preview
+  Deployment Protection unless the preview environment permits them.
 - A missing Neon schema, invalid pooled URL, exhausted Neon pool, or wrong SSL/driver URI causes
   database-backed routes to fail. Keep migration commands on a direct connection and runtime on
   the pooled connection.
@@ -123,3 +128,6 @@ progression needs an always-on worker or a different durable scheduling design.
 - [Neon connection pooling](https://neon.com/docs/connect/connection-pooling)
 - [Vercel background workers](https://vercel.com/kb/guide/background-workers-on-vercel)
 - [Vercel Schedules limits](https://vercel.com/docs/schedules/limits)
+- [Vercel Services](https://vercel.com/docs/services)
+- [Vercel service bindings](https://vercel.com/docs/services/bindings)
+- [Vercel Services configuration reference](https://vercel.com/docs/services/config-reference)

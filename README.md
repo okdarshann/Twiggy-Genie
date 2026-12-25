@@ -143,13 +143,15 @@ the preferred demo login. MCP request setup, tools, and errors are documented in
 
 ## Vercel Hobby and Neon
 
-Vercel config is in [pyproject.toml](pyproject.toml) and [vercel.json](vercel.json). The Python
-FastAPI Function serves the frontend build and handles the API, NDJSON streams, and `/mcp` on the
-same origin. Use a pooled Neon URL for runtime traffic and a direct URL for migrations. Configure
-`MCP_PUBLIC_URL` and `MCP_SERVER_URL` with the exact deployment host. The current simulator is a
-long-running worker and cannot run continuously on Vercel Hobby; see [docs/VERCEL.md](docs/VERCEL.md)
-for environment variables, migration/import/seed commands, serverless limits, and the items that
-still need an actual Vercel deployment smoke test.
+The proposed Vercel Services config in [vercel.json](vercel.json) builds `app` (FastAPI) and `web`
+(Vite) separately. Public rewrites send API, MCP, health, and API documentation paths to FastAPI;
+the catch-all serves the React app. Browser API requests remain same-origin. No service binding is
+currently needed because the web client calls the public rewrite and the agent calls routes on its
+own FastAPI service. Use a pooled Neon URL for runtime traffic and a direct URL for migrations.
+Configure `MCP_PUBLIC_URL` and `MCP_SERVER_URL` with the exact deployment host. The current
+simulator is a long-running worker and cannot run continuously on Vercel Hobby; see
+[docs/VERCEL.md](docs/VERCEL.md) for environment variables, migration/import/seed commands,
+serverless limits, and the items that still need a Vercel runtime smoke test.
 
 ## Verification
 

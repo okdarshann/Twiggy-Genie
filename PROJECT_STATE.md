@@ -6,8 +6,7 @@ ordering, dietary/allergen/budget/ETA constraints, explicit confirmation and inj
 
 ## Stack
 Python 3.12, FastAPI, PostgreSQL, SQLAlchemy 2.x, Alembic, Pydantic v2, pydantic-settings, uv,
-official MCP Python SDK (Streamable HTTP), React 18 and Vite. The web client is in `apps/web`; a
-React/Vite frontend is built by the Vercel build hook and served from the FastAPI app.
+official MCP Python SDK (Streamable HTTP), React 18 and Vite. The web client is in `apps/web`.
 
 ## Current phase
 Phase 7 (streaming chat, demo accounts, docs, evals, and spoken replies) is implemented. The additive
@@ -23,10 +22,12 @@ reclassifications; no reply surfaced a model-unavailable error. Full replies and
 `docs/EVALS.md` and `docs/EVALS_PREVIOUS.md`. Gitleaks scanned 10 Git commits with no history findings;
 the working tree had four generic API-key findings in `.env` and `backend/.env`. Neither file was
 edited. Cost was not calculated because token prices were not supplied. Human review remains pending.
-Vercel Hobby/Neon preparation added the custom FastAPI entry point, frontend build hook, and static
-bundle inclusion. JSON/TOML validation and the configured Vite build passed. Vercel CLI is not
-installed, so no Vercel runtime build or deployment smoke test was run. `/mcp` remains stateless and
-uses the same deployed host; streaming remains bounded by the 300-second Hobby Function duration.
+Vercel Hobby/Neon preparation now proposes two Services: `app` (FastAPI) and `web` (Vite), with
+public rewrites for API/MCP and the web catch-all. There are no service bindings because the browser
+uses the public same-origin rewrite and backend agent calls are self-calls. JSON validation and the
+Vite build passed. Vercel CLI is not installed, so no Vercel runtime build or deployment smoke test
+was run. `/mcp` remains stateless and uses the same deployed host; streaming remains bounded by the
+300-second Hobby Function duration.
 The always-running order simulator cannot progress automatically on Hobby: its second-scale loop
 needs an external worker or a different scheduling design. Details: `docs/VERCEL.md`.
 The previous Phase 6 (Genie agent,

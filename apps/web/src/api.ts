@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 export type J = any
 export const token = {
-  get: () => sessionStorage.getItem('tg'),
-  set: (t: string) => sessionStorage.setItem('tg', t),
-  clear: () => { sessionStorage.removeItem('tg'); location.hash = '#/'; location.reload() },
+  get: () => localStorage.getItem('tg_auth'),
+  set: (t: string) => localStorage.setItem('tg_auth', t),
+  clear: (redirect = true) => {
+    localStorage.removeItem('tg_auth')
+    if (redirect && !location.hash.startsWith('#/login')) {
+      location.hash = '#/login'
+      location.reload()
+    }
+  },
 }
 export async function api(path: string, method = 'GET', body?: J): Promise<J> {
   const r = await fetch('/api' + path, { method, body: body && JSON.stringify(body), headers: {

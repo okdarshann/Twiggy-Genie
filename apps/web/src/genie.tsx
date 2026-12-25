@@ -1,15 +1,67 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { api, useGet, useAct, J } from './api'
+import { api, useGet, useAct, J, token } from './api'
 import { GenieOrb } from './GenieOrb'
+import { Basket } from './basket'
 import './genie.css'
 
 const IDEAS = ['Spicy veg food under ₹300', 'Show me the best pizza', 'Jain food without onion or garlic']
 const isPhone = () => matchMedia('(max-width: 760px)').matches
 
+// Formats bold text and bullets, and highlights prices and delivery times.
+const HIGHLIGHT = /(\*\*.+?\*\*|₹\s?\d[\d,]*(?:\.\d+)?|≈?\d+\s?min(?:utes|s)?\b)/g
+const rich = (text: string) => text.replace(/^\s*[*-]\s+/gm, '• ').split(HIGHLIGHT).map((part, n) => {
+  if (n % 2 === 0) return part
+  if (part.startsWith('**')) return <b key={n}>{part.slice(2, -2)}</b>
+  return <mark key={n} className={part.startsWith('₹') ? 'price' : 'time'}>{part}</mark>
+})
+
+// The order preview or the placed order, shown as a bill instead of plain text.
+function Bill({ order, placed }: { order: J, placed: boolean }) {
+  const to = order.delivery_destination
+  return <section className="gnx-bill">
+    <header>
+      <b>{order.restaurant.name}</b>
+      <span className={placed ? 'ok' : ''}>{placed ? 'Order placed' : 'Not placed yet'}</span>
+    </header>
+    <ul>
+      {order.items.map((i: J, n: number) =>
+        <li key={n}><span>{i.quantity} × {i.name}</span><span>₹{i.line_total}</span></li>)}
+      <li className="dim"><span>Delivery fee</span><span>₹{order.delivery_fee}</span></li>
+      <li className="total"><span>Total</span><span>₹{order.total}</span></li>
+    </ul>
+    <footer>
+      {!placed && <>
+        {order.high_value_approval_required && <p><b>This high-value order needs a separate approval.</b></p>}
+        {to?.address_line_1 && <p>Deliver to <b>{to.address_line_1}, {to.city}</b></p>}
+        <p>Arrives in about <b>{order.eta_minutes} minutes</b></p>
+        {order.remaining_budget != null && <p>Budget left <b>₹{order.remaining_budget}</b></p>}
+        <details><summary>Allergen and delivery notes</summary>
+          {order.disclosures.map((d: string) => <p key={d}>{d}</p>)}
+        </details>
+      </>}
+      {placed && <Link to="/account?tab=orders">Track this order</Link>}
+    </footer>
+  </section>
+}
+
+const billOf = (calls: J[] = []) => {
+  const placed = calls.find(c => c.tool === 'place_order' && c.result.order_id)
+  if (placed) return { order: placed.result, placed: true }
+  const preview = calls.find(c => c.tool === 'preview_order' && c.result.preview)
+  return preview && { order: preview.result.preview, placed: false }
+}
+
+// Cards follow the dishes named in the reply; otherwise show the first few.
+const picks = (dishes: J[], reply = '') => {
+  const named = dishes.filter(d => reply.includes(d.name))
+  return (named.length ? named : dishes).slice(0, 6)
+}
+
 export function Genie() {
   const [query] = useSearchParams()
   const list = useGet('/agent/conversations'), cart = useGet('/cart'), a = useAct()
+  const me = useGet('/auth/me')
   const [cid, setCid] = useState<string | null>(null), [msgs, setMsgs] = useState<J[]>([])
   const [pending, setPending] = useState<J>(), [text, setText] = useState(query.get('q') || '')
   const [open, setOpen] = useState(() => !isPhone())
@@ -26,6 +78,7 @@ export function Genie() {
     await cart.load()
   })
 
+  const say = (said: string) => send('/agent/chat', { conversation_id: cid, message: said }, said)
   const closeOnPhone = () => { if (isPhone()) setOpen(false) }
   const newChat = () => { setCid(null); setMsgs([]); setPending(undefined); setText(''); closeOnPhone() }
   const show = (id: string) => {
@@ -43,11 +96,19 @@ export function Genie() {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() }
   }
 
-  const items: J[] = cart.data?.items ?? []
   const empty = msgs.length === 0 && !a.busy && !cid
+  const last = billOf(msgs[msgs.length - 1]?.data)
+  const addMore = () => say(last ? `Show me the menu of ${last.order.restaurant.name} so I can add more items`
+    : 'Show me the menu again so I can add more items')
 
   return <div className={open ? 'gnx open' : 'gnx'}>
     {!open && <button type="button" className="gnx-icon gnx-opener" aria-label="Open sidebar" onClick={() => setOpen(true)}><PanelIcon /></button>}
+    <Link to="/" className="gnx-icon gnx-home" aria-label="Home" title="Home">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 11l9-8 9 8" />
+        <path d="M5 10v10h5v-6h4v6h5V10" />
+      </svg>
+    </Link>
     {open && <div className="gnx-shade" onClick={() => setOpen(false)} />}
 
     {open && <aside className="gnx-side">
@@ -58,36 +119,38 @@ export function Genie() {
       <button type="button" className="gnx-item" onClick={newChat}><span>＋</span> New chat</button>
       <Link to="/" className="gnx-item"><span>⌂</span> Home</Link>
 
-      <p className="gnx-label">Your basket</p>
-      <div className="gnx-basket">
-        {items.length === 0 ? <small>Nothing added yet.</small> : <>
-          {items.map(i => <div key={i.dish_id}><span>{i.quantity} × {i.name}</span><b>₹{i.line_total}</b></div>)}
-          <div><span>Delivery</span><b>₹{cart.data.delivery_fee}</b></div>
-          <div className="gnx-total"><span>Total</span><b>₹{cart.data.payable_total}</b></div>
-        </>}
-      </div>
-
       <p className="gnx-label">Recent chats</p>
       <div className="gnx-history">
         {list.data?.length ? list.data.map((c: J) =>
           <button type="button" key={c.conversation_id} className={cid === c.conversation_id ? 'gnx-item active' : 'gnx-item'} onClick={() => show(c.conversation_id)}>{c.title}</button>
         ) : <small>Your chats will appear here.</small>}
       </div>
-      <div className="gnx-user"><i>G</i> Guest session</div>
+      <div className="gnx-user">
+        <i>{me.data?.display_name?.[0] ?? 'G'}</i>
+        <span className="gnx-account-name">{me.data?.display_name ?? 'Account'}</span>
+        <button type="button" className="gnx-item gnx-signout" onClick={() => token.clear()}>Sign out</button>
+        {me.error && <small className="gnx-account-error" role="alert">{me.error}</small>}
+      </div>
     </aside>}
 
     <main className={empty ? 'gnx-main empty' : 'gnx-main'}>
       {empty ? <h1><GenieOrb /> What shall we eat?</h1> : <div className="gnx-thread"><div className="gnx-col">
         {msgs.map((m, n) => <div key={n} className={'gnx-msg ' + m.role}>
-          <p>{m.message}</p>
+          {billOf(m.data) ? <Bill {...billOf(m.data)!} />
+            : <p>{m.role === 'user' ? m.message : rich(m.message)}</p>}
           {m.data?.map((c: J, k: number) => <div className="gnx-cards" key={k}>
             {c.tool === 'search_restaurants' && c.result.items?.slice(0, 3).map((r: J) =>
-              <div key={r.id}><b>{r.name}</b><small>★ {r.rating}, {r.estimated_eta_minutes ?? '—'} min</small></div>)}
-            {c.tool === 'get_menu' && c.result.dishes?.slice(0, 3).map((d: J) =>
-              <div key={d.id}><b>{d.name}</b><small>₹{d.price}</small></div>)}
+              <button type="button" key={r.id} disabled={a.busy} onClick={() => say(`Show me the menu of ${r.name}`)}>
+                <b>{r.name}</b><small>★ {r.rating}, {r.estimated_eta_minutes ?? '—'} min</small>
+              </button>)}
+            {c.tool === 'get_menu' && picks(c.result.dishes ?? [], m.message).map((d: J) =>
+              <button type="button" key={d.id} disabled={a.busy}
+                onClick={() => say(`Add 1 ${d.name} from ${c.result.restaurant.name} to my cart and show the order preview`)}>
+                <b>{d.name}</b><small>₹{d.price} · Order</small>
+              </button>)}
           </div>)}
         </div>)}
-        {a.busy && <small>Genie is thinking…</small>}
+        {a.busy && <Thinking />}
         {pending && !pending.high_value && <div className="gnx-confirm">
           <span>Check your basket, then confirm the order.</span>
           <button type="button" disabled={a.busy} onClick={() => send('/agent/confirm', { conversation_id: cid, preview_id: pending.preview_id }, 'Confirm order')}>Confirm order</button>
@@ -104,9 +167,28 @@ export function Genie() {
           </button>
         </form>
         {empty && <div className="gnx-ideas">{IDEAS.map(s => <button type="button" key={s} onClick={() => setText(s)}>{s}</button>)}</div>}
-        <small>No allergens are recorded for this guest. Verify ingredients with the restaurant.</small>
+        <small>Allergen data is as declared. Please verify ingredients with the restaurant.</small>
       </div>
     </main>
+    <Basket cart={cart.data} onChange={() => { setPending(undefined); cart.load() }} />
+  </div>
+}
+
+function Thinking() {
+  return <div className="gnx-think" role="status">
+    <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+      <clipPath id="gnx-hex" clipPathUnits="objectBoundingBox">
+        <path d="M .42 .045 Q .5 0 .58 .045 L .91 .215 Q .98 .25 .98 .33 L .98 .67 Q .98 .75 .91 .785 L .58 .955 Q .5 1 .42 .955 L .09 .785 Q .02 .75 .02 .67 L .02 .33 Q .02 .25 .09 .215 Z" />
+      </clipPath>
+    </svg>
+    <span className="gnx-orb" aria-hidden="true">
+      <span className="gnx-orb-jump"><span className="gnx-orb-body"><i /><i /></span></span>
+      <i className="gnx-orb-shadow" />
+    </span>
+    <span className="gnx-think-label">
+      <span>Genie is thinking</span>
+      <span className="gnx-dots" aria-hidden="true"><i /><i /><i /></span>
+    </span>
   </div>
 }
 

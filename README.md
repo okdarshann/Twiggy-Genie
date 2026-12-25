@@ -8,13 +8,13 @@ AI-powered food ordering platform: Twiggy Commerce API, Twiggy MCP Server and Ge
 |---|---|
 | Repository foundation and dataset inspector | Phase 1 |
 | Database schema and migrations | Phase 2, tested |
-| Registration, login, profile, addresses, eval token | Phase 2, tested |
+| Registration, login, profile, addresses, eval token | Phase 2, tested; account UI available |
 | Dataset import | Verified: 120 restaurants, 3,000 dishes |
 | Restaurant search, menus, delivery ETA | Phase 3, tested |
 | Carts, order tracking, cancellation, status simulator | Phase 3, tested |
 | Order preview, confirmation, placement, safety engine, budgets | Phase 4, PostgreSQL-tested |
 | MCP server (8 tools) | Phase 5, PostgreSQL-tested |
-| Genie agent and chat page (`/genie`) | Phase 6, PostgreSQL-tested with a scripted model |
+| Genie agent, chat page and account-gated web access | Phase 6, PostgreSQL-tested with a scripted model |
 
 ## Technology stack
 Python 3.12, uv, FastAPI, PostgreSQL, SQLAlchemy 2.x, Alembic, Pydantic v2, pydantic-settings,
@@ -72,12 +72,18 @@ npm run dev
 
 Open `http://localhost:5173` for the React storefront; its Vite dev server proxies `/api` to the
 API at `http://localhost:8000`. The homepage is the Twiggy landing page and Genie chat is at
-`/genie`. When no token is saved, the client requests a guest evaluation token in every
-environment. Its fixed profile is vegetarian, Bengaluru, ₹500, with no allergens recorded; the
-token stays in that tab's `sessionStorage`. There is no sign-in or profile-settings screen. Do not
-rely on Genie to avoid allergens; verify ingredients with restaurants. Configure `LLM_API_KEY` and
-`AGENT_MODEL` in `.env` to enable live Genie responses. `MCP_SERVER_URL` must point to this server's
-`/mcp` endpoint.
+`/genie`. Genie requires an account; unauthenticated visitors are redirected to `/login`, where
+they can log in or register. The landing header shows Sign in or Sign out based on the saved token.
+Registration sets the declared diet, allergens, city, budget and a default home address. The account
+page lets users update diet, allergy and budget settings and manage saved delivery addresses; name and
+email are view-only, and the mobile number is taken from the default address. The Genie page shows
+the basket as a bill on the right on wider screens and as a toggleable panel on narrow screens. The
+bearer token is stored in `localStorage`; token expiry is controlled by `ACCESS_TOKEN_EXPIRE_MINUTES`
+(60 minutes by default). The public
+`POST /api/eval/token` endpoint remains unchanged, but the storefront no longer creates guest tokens
+automatically. Allergen data is user-declared; verify ingredients with restaurants. Configure
+`LLM_API_KEY` and `AGENT_MODEL` in `.env` to enable live Genie responses. `MCP_SERVER_URL` must point
+to this server's `/mcp` endpoint.
 
 The responsive landing page uses a centered orange hero with a city-aware search form and floating
 city menu, three service cards, and burger/pizza cut-outs on larger screens. Its floating Genie orb

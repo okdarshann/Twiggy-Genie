@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from app.agent.llm_client import AgentSettings, get_agent_settings, get_llm
 from app.agent.orchestrator import run_turn
 from app.api.dependencies import CurrentUser, DbSession, Now, bearer
-from app.models import Conversation, ConversationMessage, UserProfile
+from app.models import Conversation, ConversationMessage, UserAddress, UserProfile
 
 router = APIRouter(prefix="/api/agent", tags=["agent"])
 HISTORY = 20
@@ -89,9 +89,13 @@ def _turn(session, user, conversation_id, message, preview_id, token, settings, 
         conversation_id=conversation.id, seq=seq + 1, role="user", content=message))
     history = _replay(rows)
     profile = session.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
-    about = "none" if profile is None else (
-        f"diet={profile.diet}, allergens={profile.allergens}, city={profile.city}, "
-        f"budget={profile.default_budget}")
+    address = session.scalar(select(UserAddress).where(
+        UserAddress.user_id == user.id, UserAddress.is_default))
+    city = address.city if address else profile.city if profile else None
+    about = f"city={city}, saved_address={'yes' if address else 'no'}"  # City only, no street.
+    if profile is not None:
+        about += (f", diet={profile.diet}, allergens={profile.allergens}, "
+                  f"budget={profile.default_budget}")
     cid = conversation.id
     session.commit()  # Release locks: the MCP tools lock the user's rows themselves.
 

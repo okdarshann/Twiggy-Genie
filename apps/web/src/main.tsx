@@ -1,36 +1,27 @@
+import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { api, token } from './api'
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { token } from './api'
 import { Landing } from './landing'
 import { Genie } from './genie'
+import { AuthPage } from './auth'
+import { Account } from './account'
 import './styles.css'
+
+function Protected({ children }: { children: ReactNode }) {
+  const loc = useLocation()
+  if (token.get()) return <>{children}</>
+  return <Navigate to="/login" replace state={{ from: loc.pathname + loc.search }} />
+}
 
 function App() {
   return <Routes>
     <Route path="/" element={<Landing />} />
-    <Route path="/genie" element={<main className="chat-app-main"><Genie /></main>} />
+    <Route path="/login" element={<AuthPage />} />
+    <Route path="/genie" element={<Protected><main className="chat-app-main"><Genie /></main></Protected>} />
+    <Route path="/account" element={<Protected><Account /></Protected>} />
     <Route path="*" element={<Navigate to="/" replace />} />
   </Routes>
 }
 
-async function boot() {
-  const root = createRoot(document.getElementById('root')!)
-
-  if (!token.get()) {
-    try {
-      const response = await api('/eval/token', 'POST', {
-        diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500,
-      })
-      if (typeof response.token !== 'string' || !response.token) {
-        throw new Error('The guest session response did not include a token.')
-      }
-      token.set(response.token)
-    } catch (error) {
-      console.error('Guest session failed', error)
-    }
-  }
-
-  root.render(<HashRouter><App /></HashRouter>)
-}
-
-void boot()
+createRoot(document.getElementById('root')!).render(<HashRouter><App /></HashRouter>)

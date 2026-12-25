@@ -1,0 +1,17 @@
+.auth{min-height:100vh;display:grid;place-items:center;padding:24px;background:#fff8f4;color:#2b1a12}
+.auth form{width:min(400px,100%);display:grid;gap:12px;background:#fff;padding:28px;border:1px solid #e9e8e2;border-radius:16px;box-shadow:0 14px 40px rgba(60,18,0,.1)}
+.auth h1{margin:0;font-size:24px}
+.auth label{display:grid;gap:4px}
+.auth input,.auth select{min-width:0;padding:10px;border:1px solid #d9d8d0;border-radius:8px}
+.auth fieldset{display:flex;flex-wrap:wrap;gap:10px;border:1px solid #e9e8e2;border-radius:8px}
+.auth fieldset label{display:flex;align-items:center;gap:5px}
+.auth fieldset input{margin:0}
+.auth button{padding:12px;border:0;border-radius:8px;background:#e8622c;color:#fff;font-weight:700}
+.auth button:disabled{opacity:.7}
+.auth .link{background:none;color:#22251f}
+.auth [role=alert]{margin:0;color:#b3261e}
+.auth a{color:#8f2d0a;text-align:center}
+.auth :focus-visible{outline:2px solid #e8622c;outline-offset:2px}
+@media(max-width:480px){.auth{padding:14px}.auth form{padding:22px}}
+.auth [data-step]{display:grid;gap:12px}
+.auth [data-step][hidden]{display:none}

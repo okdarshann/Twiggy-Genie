@@ -108,6 +108,8 @@ def search_restaurants(
     """min_rating applies to the restaurant; `filters` applies to its dishes."""
     profile = get_user_profile(session, user)
     city = (city or (profile.city if profile else None) or "").strip()
+    aliases = {"bangalore": "Bengaluru", "banglore": "Bengaluru", "bombay": "Mumbai", "new delhi": "Delhi"}
+    city = aliases.get(city.lower(), city)
     if not city:
         raise InvalidRequest("city is required because your profile has no city")
     destination = resolve_destination(session, user, city, destination_lat, destination_lng)
@@ -121,7 +123,9 @@ def search_restaurants(
              .where(func.lower(Restaurant.city) == city.lower())
              .order_by(Restaurant.rating.desc(), Restaurant.name, Restaurant.source_id))
     if cuisine:
-        query = query.where(func.lower(Restaurant.cuisine) == cuisine.strip().lower())
+        wanted = cuisine.strip().lower()
+        column = func.lower(Restaurant.cuisine)
+        query = query.where(column.like("%indian") if wanted == "indian" else column == wanted)
     if min_rating is not None:
         query = query.where(Restaurant.rating >= min_rating)
 

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { token } from './api'
 import './landing.css'
 import { GenieOrb } from './GenieOrb'
+import { UserMenu } from './usermenu'
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune']
 const FOODS = ['North Indian', 'South Indian', 'Biryani', 'Pizza', 'Burger', 'Chinese', 'Dessert', 'Street Food']
@@ -36,6 +38,7 @@ function CityPicker({ value, onChange }: { value: string; onChange: (city: strin
 
 export function Landing() {
   const nav = useNavigate()
+  const [signedIn, setSignedIn] = useState(() => Boolean(token.get()))
   const [city, setCity] = useState(CITIES[0])
   const [q, setQ] = useState('')
   const [scrollProgress, setScrollProgress] = useState(0)
@@ -72,7 +75,9 @@ export function Landing() {
 
         <nav className="lp-home-links" aria-label="Main navigation">
           <button type="button" onClick={() => jump('cities')}>Cities</button>
-          <button type="button" onClick={() => jump('app')}>Get the app</button>
+          {token.get()
+            ? <UserMenu />
+            : <button type="button" onClick={() => nav('/login', { state: { from: '/' } })}>Sign in</button>}
           <Link to="/genie" className="lp-btn lp-spark">Ask Genie</Link>
         </nav>
       </header>

@@ -14,11 +14,19 @@ Phase 6 (Genie agent, chat API and web client) implemented and verified on Postg
 `uv run pytest -q` (236 passed), including migration `0005` and agent/MCP confirmation tests using a
 scripted model. `GET /genie` returned 200 with a Content Security Policy. The real dataset is
 available and the Phase 5 MCP flow was previously verified against it. The React/Vite client now
-contains only a public Twiggy landing page and Genie chat at `/genie`. When no token is saved, all
-environments request a guest evaluation token with a fixed vegetarian, Bengaluru, ₹500 profile and
-no allergens recorded. There is no sign-in or profile-settings screen; the UI warns users not to
-rely on Genie for allergen avoidance. The frontend production build passed; a browser smoke test
-confirmed the landing-to-chat query handoff and wildcard redirect to the landing page. The landing
+contains a public Twiggy landing page, account registration/login, and protected Genie chat at
+`/genie`. The landing header exposes sign-in or sign-out based on the saved token. Registration
+sets the user's declared diet, allergens, city, budget, and default home address. Bearer tokens are
+stored in `localStorage`; the storefront no longer creates guest
+evaluation tokens, though the public evaluation endpoint remains unchanged. The account page supports
+diet, allergy and budget settings plus saved-address management; name and email are view-only, and
+phone is shown from the default address. Genie now displays the basket as a bill on wider screens and
+a toggleable panel below 1100px. Allergen data is user-declared and users should verify ingredients
+with restaurants. The new account and basket UI still needs browser validation.
+The frontend production build passed; browser smoke checks confirmed the landing-to-chat query
+handoff, wildcard redirect, unauthenticated Genie redirect, and the three-step signup UI, including
+per-step validation and Back navigation preserving entered values. Registration and login against
+the API remain unverified. The landing
 page now has a responsive orange hero with a city-aware search form and floating city menu, three
 service cards, and burger/pizza cut-outs on larger screens; the lower sections and floating orb
 with page scroll progress remain. Build, desktop/mobile browser checks, image loading, and the

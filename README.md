@@ -1,230 +1,224 @@
 # Twiggy Genie
 
-## Project overview
-AI-powered food ordering platform: Twiggy Commerce API, Twiggy MCP Server and Genie chat app.
+Twiggy Genie is a food ordering demo with a FastAPI commerce API, an authenticated Streamable HTTP
+MCP server, an AI chat agent, and a React/Vite web app. Backend safety, allergen, diet, budget,
+order preview, and confirmation rules are enforced in services.
 
-## Features and feature status
+## Feature status
+
 | Feature | Status |
 |---|---|
-| Repository foundation and dataset inspector | Phase 1 |
-| Database schema and migrations | Phase 2, tested |
-| Registration, login, profile, addresses, eval token | Phase 2, tested; account UI available |
-| Dataset import | Verified: 120 restaurants, 3,000 dishes |
-| Restaurant search, menus, delivery ETA | Phase 3, tested |
-| Carts, order tracking, cancellation, status simulator | Phase 3, tested |
-| Order preview, confirmation, placement, safety engine, budgets | Phase 4, PostgreSQL-tested |
-| MCP server (8 tools) | Phase 5, PostgreSQL-tested |
-| Genie agent, chat page and account-gated web access | Phase 6, PostgreSQL-tested with a scripted model |
+| Registration, login, profile, addresses | Implemented |
+| Dataset import, restaurant/menu search, ETA | Implemented; local dataset files are required |
+| Cart, budget, order preview, confirmation and lifecycle | Implemented; PostgreSQL required |
+| Safety checks for declared diet and allergens | Implemented; data is not a cross-contamination guarantee |
+| `/mcp` and eight fixed tools | Implemented; authenticated Streamable HTTP |
+| Genie web chat | Implemented; configure a model provider key and model |
+| Chat reply streaming and visible tool trace | Implemented with NDJSON endpoints; live provider verification pending |
+| Demo login seed | Implemented; passwords come from environment variables |
+| Spoken replies | Browser speech synthesis with an on/off toggle |
+| Live intent evaluation | 25 intents rerun; 18 passed (72%) after five marked scoring reclassifications; see [Evaluation](#evaluation) |
+| Deployment | Not deployed |
 
-## Technology stack
-Python 3.12, uv, FastAPI, PostgreSQL, SQLAlchemy 2.x, Alembic, Pydantic v2, pydantic-settings,
-official MCP Python SDK, React 18 and Vite. The web client is in `apps/web`; a Next.js frontend is
-not built.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for diagrams, data model, security boundaries, and trade-offs.
 
-## System architecture
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+## Requirements
 
-## Prerequisites
-Python 3.12, [uv](https://docs.astral.sh/uv/), Git and Node.js. PostgreSQL 16 (or Docker).
+- Python 3.12 and [uv](https://docs.astral.sh/uv/)
+- Node.js and npm
+- PostgreSQL 16 (or Docker with permission to use its daemon)
+- Official dataset files in `data/source/` for catalogue-backed functionality
+- An OpenAI-compatible model API key and model name for live Genie replies
 
-## Installation and local setup
+## Local setup
+
+From the repository root:
+
 ```bash
 uv sync
-cp .env.example .env   # then edit it
+cp .env.example .env
+# Edit .env: database credentials, JWT_SECRET, model settings and demo passwords.
 docker compose up -d db
-docker compose exec db createdb -U twiggy twiggy_test   # match POSTGRES_USER
+uv run alembic upgrade head
+docker compose exec db createdb -U twiggy twiggy_test  # create once; match POSTGRES_USER
 ```
 
-## .env.example configuration
-`DATABASE_URL` and `JWT_SECRET` (32+ characters) are required. The password in both database URLs
-must match `POSTGRES_PASSWORD`. Run all commands from the repository root.
+`DATABASE_URL` and `JWT_SECRET` are required. Use a 32+ character random JWT secret. Set
+`TEST_DATABASE_URL` to a separate database whose name ends in `_test`; `uv run pytest` drops and
+recreates that test database schema. Do not point it at your application database.
 
-## Database setup
-```bash
-uv run alembic upgrade head
-uv run alembic downgrade -1                        # drops the schema and its data
-uv run alembic revision --autogenerate -m "description"   # review before applying
-```
+If you have the official dataset archive, put its JSON/CSV files under `data/source/` and run:
 
-## Dataset import instructions
-Put the files from the official ZIP directly in `data/source/` (ignored by Git), then:
 ```bash
-uv run alembic upgrade head
-uv run python -m app.cli.import_dataset            # dry run
+uv run python -m app.cli.import_dataset       # validate without writing
 uv run python -m app.cli.import_dataset --apply
 ```
-Expected: 120 restaurants, 3,000 dishes, no errors or warnings; a second apply reports all unchanged.
-Mapping: `config/import_mapping.json`. Any invalid record blocks the whole import.
-Field details and data cautions: [docs/DATABASE.md](docs/DATABASE.md).
 
-## Frontend and backend execution commands
-Start PostgreSQL and apply migrations first, then run the API and web client in separate terminals:
+The import mapping is [config/import_mapping.json](config/import_mapping.json). Schema notes and
+data caveats are in [docs/DATABASE.md](docs/DATABASE.md).
+
+## Demo logins
+
+Set three distinct passwords (8–128 characters) in `.env` and seed the database:
+
+```dotenv
+DEMO_VEG_PASSWORD=
+DEMO_JAIN_PASSWORD=
+DEMO_NONVEG_PASSWORD=
+```
 
 ```bash
-# Terminal 1, from the repository root
-uv run uvicorn app.main:app --app-dir backend --reload
+uv run python scripts/seed_demo_accounts.py
+```
 
-# Terminal 2
+The seed is idempotent: it creates missing fixed accounts and does not overwrite existing ones.
+The seed creates a saved home address and a profile with the following declared values:
+
+| Login email | Diet | Declared allergen | City | Budget |
+|---|---|---|---|---:|
+| `demo.veg@example.test` | veg | peanuts | Pune | ₹500 |
+| `demo.jain@example.test` | jain | dairy | Mumbai | ₹700 |
+| `demo.nonveg@example.test` | nonveg | shellfish | Delhi | ₹900 |
+
+Use each email with its matching `DEMO_*_PASSWORD`. The passwords are not checked into the repo.
+
+## Run the app
+
+Start the API from the repository root:
+
+```bash
+uv run uvicorn app.main:app --app-dir backend --reload
+```
+
+In another terminal:
+
+```bash
 cd apps/web
 npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` for the React storefront; its Vite dev server proxies `/api` to the
-API at `http://localhost:8000`. The homepage is the Twiggy landing page and Genie chat is at
-`/genie`. Genie requires an account; unauthenticated visitors are redirected to `/login`, where
-they can log in or register. The landing header shows Sign in or Sign out based on the saved token.
-Registration sets the declared diet, allergens, city, budget and a default home address. The account
-page lets users update diet, allergy and budget settings and manage saved delivery addresses; name and
-email are view-only, and the mobile number is taken from the default address. The Genie page shows
-the basket as a bill on the right on wider screens and as a toggleable panel on narrow screens. The
-bearer token is stored in `localStorage`; token expiry is controlled by `ACCESS_TOKEN_EXPIRE_MINUTES`
-(60 minutes by default). The public
-`POST /api/eval/token` endpoint remains unchanged, but the storefront no longer creates guest tokens
-automatically. Allergen data is user-declared; verify ingredients with restaurants. Configure
-`LLM_API_KEY` and `AGENT_MODEL` in `.env` to enable live Genie responses. `MCP_SERVER_URL` must point
-to this server's `/mcp` endpoint.
+Open `http://localhost:5173`; the protected Genie chat is at `/genie`. Vite proxies `/api` to
+`http://localhost:8000`. Set `LLM_API_KEY`, `LLM_BASE_URL`, and `AGENT_MODEL` to enable live replies.
+`TRUSTED_APPROVAL_KEY` must be a 32+ character server-only value for high-value web orders; without
+it, those orders fail closed. Never send this key to the browser or model.
 
-The responsive landing page uses a centered orange hero with a city-aware search form and floating
-city menu, three service cards, and burger/pizza cut-outs on larger screens. Its floating Genie orb
-shows overall page scroll progress. The animated orb uses the SVG artwork in
-`apps/web/src/genie-orb.svg`. Search submissions continue into the Genie chat.
+## Chat and safety behavior
 
-## Tests
-```bash
-uv run pytest
-```
-Phase 4 was verified on PostgreSQL 16: all 191 tests passed, including migrations, trigger and
-concurrent-placement tests. The real dataset imported without errors; preview and placement also
-passed for the six restaurants with injection-like descriptions, without creating saved addresses
-or high-value approvals.
-Phase 5 was verified on PostgreSQL 16: all 214 tests passed, the real dataset imported with 120
-restaurants and 3,000 dishes, and an official MCP SDK client completed search, menu, cart, preview,
-placement, tracking and cancellation through `/mcp`.
-Phase 6 was verified on PostgreSQL 16: all 236 tests passed, including migration `0005` and agent
-API/MCP confirmation flows using a scripted model. `GET /genie` returned 200 with its Content
-Security Policy. A live LLM provider has not been tested.
-Dataset tests run when the official files are in `data/source/`, otherwise they are skipped.
-Database tests need `TEST_DATABASE_URL` naming a `*_test` database, which they wipe.
-The dataset migration and importer were locally verified on PostgreSQL 16: 120 restaurants and
-3,000 dishes imported with no warnings, and a repeat import reported all records unchanged.
+The original JSON `POST /api/agent/chat` and `/api/agent/confirm` routes remain available. The web
+app uses `POST /api/agent/chat/stream` and `/api/agent/confirm/stream`, which return newline-delimited
+JSON events for text deltas, tool names/status, and safe completion data. The visible trace omits
+tool arguments. Backend confirmation IDs, bearer tokens, and keys are not included in the stream.
 
-## API endpoint documentation
-See [docs/API_CONTRACT.md](docs/API_CONTRACT.md). Register with `POST /api/auth/register`, then
-`POST /api/auth/login`, and send `Authorization: Bearer <token>`.
+Web orders above ₹2,000 require two separate confirmations and trusted server approval. The MCP
+tools expose no approval tool or argument, so **external MCP clients cannot complete orders above
+₹2,000**. If trusted approval is unconfigured, web high-value orders also fail closed. Order preview
+and placement recheck price, profile safety, budget, ownership, expiry, and cart changes.
 
-## Commerce API (Phases 3 and 4)
-All endpoints below need `Authorization: Bearer <token>`.
+Diet, allergen, and budget checks use structured fields in backend services. Unknown or unsupported
+allergen metadata fails closed where required. Dataset names and descriptions are untrusted and do
+not affect safety decisions. Declared allergen data cannot establish that a meal is free from
+cross-contamination; verify ingredients with the restaurant.
 
-| Method and path | Purpose |
-|---|---|
-| GET /api/restaurants | Search; city defaults to your profile city |
-| GET /api/restaurants/{R001}/menu | Menu filtered by your profile |
-| GET /api/cart, DELETE /api/cart | View or clear your cart |
-| POST /api/cart/items | `{"dish_id":"D0001","quantity":1}` |
-| PATCH, DELETE /api/cart/items/{D0001} | Change quantity or remove |
-| GET /api/orders, GET /api/orders/{id} | Track your orders |
-| POST /api/orders/{id}/cancel | Cancel before dispatch |
+Voice input uses browser speech recognition when available. Spoken replies use the browser's speech
+synthesis engine and can be turned off in the chat. Supported voices vary by browser and operating
+system.
 
-| PUT /api/cart/budget | Set a budget you explicitly stated |
-| POST /api/orders/preview | Validate, price and issue a confirmation ID |
-| POST /api/orders/approve | Record high-value approval (trusted app only) |
-| POST /api/orders/place | Place the previewed order |
+## MCP access
+
+The endpoint is `POST http://localhost:8000/mcp` with Streamable HTTP and a bearer token. Keep the
+fixed path and eight contract tools unchanged. To get a token, log in through the web app or call the
+existing `POST /api/auth/login` endpoint with a demo email and its environment-provided password:
 
 ```bash
-curl -X POST http://localhost:8000/api/orders/preview -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" -d '{}'
-curl -X POST http://localhost:8000/api/orders/place -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" -d '{"confirmation_id":"<from preview>"}'
+curl -X POST http://localhost:8000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"demo.veg@example.test","password":"<DEMO_VEG_PASSWORD>"}'
 ```
-Payable total = dish prices + `DELIVERY_FEE_INR` (a placeholder flat fee you should confirm).
-Request and response details: [docs/API_CONTRACT.md](docs/API_CONTRACT.md).
+
+Copy the returned `access_token` into the MCP client's `Authorization: Bearer <token>` header.
+Tokens expire according to `ACCESS_TOKEN_EXPIRE_MINUTES` (60 minutes by default). The public
+`POST /api/eval/token` contract is unchanged and can also create evaluation credentials; it is not
+the preferred demo login. MCP request setup, tools, and errors are documented in [docs/MCP.md](docs/MCP.md).
+
+## Vercel Hobby and Neon
+
+Vercel config is in [pyproject.toml](pyproject.toml) and [vercel.json](vercel.json). The Python
+FastAPI Function serves the frontend build and handles the API, NDJSON streams, and `/mcp` on the
+same origin. Use a pooled Neon URL for runtime traffic and a direct URL for migrations. Configure
+`MCP_PUBLIC_URL` and `MCP_SERVER_URL` with the exact deployment host. The current simulator is a
+long-running worker and cannot run continuously on Vercel Hobby; see [docs/VERCEL.md](docs/VERCEL.md)
+for environment variables, migration/import/seed commands, serverless limits, and the items that
+still need an actual Vercel deployment smoke test.
+
+## Verification
+
+Run the requested checks from their respective directories:
 
 ```bash
-curl "http://localhost:8000/api/restaurants?city=Pune&cuisine=Chinese&max_eta_minutes=40" \
-  -H "Authorization: Bearer $TOKEN"
-curl "http://localhost:8000/api/restaurants/R001/menu?veg_only=true&max_price=250" \
-  -H "Authorization: Bearer $TOKEN"
-curl -X POST http://localhost:8000/api/cart/items -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" -d '{"dish_id":"D0001","quantity":1}'
+UV_CACHE_DIR=/tmp/twiggy-uv-cache uv run pytest
+cd apps/web && npm run build
 ```
 
-Search filters: `city`, `cuisine`, `min_rating` (restaurant), `veg_only`, `min_price`, `max_price`
-(dish price), `min_spice_level`, `max_spice_level`, `max_eta_minutes`, `include_closed`,
-`destination_lat` with `destination_lng`, `page`, `page_size` (max 50). Profile diet and allergen
-rules always apply.
+The current `uv run pytest -q` run passed all **248 tests** against PostgreSQL 16, including
+bounded provider retries, fallback selection, stream retry safety, scoring predicates, streaming
+tool-trace safety and demo-seed idempotency. `npm run build` passed for the web app. The database
+test suite wipes and recreates the schema in the separate `*_test` database. Gitleaks scanned the
+working tree and 10 Git commits: it found no history leaks and flagged four generic API-key matches
+in the local root and backend `.env` files. Those files were not edited.
 
-### Delivery estimate and its limits
-`ETA = dish prep minutes + ceil(haversine km x 1.25 / 25 km/h x 60)`. Both numbers are
-configurable. The destination is, in order: your coordinates, your default address in that city, or
-an approximate city centre (`eta_basis` says which). It is not routing, live traffic or, for the
-city-centre case, door-to-door. City-centre references: (c) OpenStreetMap contributors (ODbL), as
-supplied in the project brief and not independently verified.
+## Evaluation
 
-The dataset covers Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. A profile city outside
-these (such as Ahmedabad) gets no restaurants.
+The intent set contains 40 cases. The live script can run at least 25 and writes detailed output to
+`docs/EVALS.md`:
 
-### Order simulator
-Run it beside the API:
+Terminal 1:
+
 ```bash
-uv run python -m app.cli.run_order_simulator          # keeps running; Ctrl+C to stop
-uv run python -m app.cli.run_order_simulator --once   # one tick
+LLM_USAGE_LOG=usage.jsonl uv run uvicorn app.main:app --app-dir backend
 ```
-Each tick moves a due order one step. Delays are set by the `ORDER_*` variables. Tracking a due
-order also advances it one step, so it can be tried without the worker.
 
-## Evaluation test-token generation
+Terminal 2:
+
 ```bash
-curl -X POST http://localhost:8000/api/eval/token -H "Content-Type: application/json" \
-  -d '{"diet":"veg","allergens":["peanuts"],"city":"Ahmedabad","budget":500}'
-# {"token":"..."}
+uv run python scripts/run_evals.py --limit 25 --pause-seconds 10
 ```
 
-## Test login accounts
-Pending. Will be created by a documented demo seeding script.
-
-## MCP server connection instructions
-`POST /mcp`, Streamable HTTP, bearer token. See [docs/MCP.md](docs/MCP.md).
-
-## Evaluation results
-None yet.
-
-## Deployment URLs
-Not deployed.
+Optional `--in-price` and `--out-price` values are USD per million tokens; omit them to report token
+usage without inventing provider cost. The previous 25-intent run scored **10/25 (40%)** after
+manually correcting one false negative; it had 8 provider/model failures and averaged 15.3 seconds.
+The spaced rerun scored **13/25 (52%)** with the script's original scoring predicates and **18/25
+(72%)** after five marked, manual scoring reclassifications. It recorded no model-unavailable
+replies, averaged 43.8 seconds, and recorded 300,054 prompt tokens and 5,184 completion tokens.
+The primary provider returned several HTTP 429 responses; the configured Gemini fallback returned
+HTTP 200 responses for those requests. Cost was not calculated because token prices were not
+supplied. The changed scoring predicates now
+recognize generic no-match language, clarification requests without question punctuation, and
+alternative offers; case 20's safe no-match response is valid under its price cap. Case 13 still
+listed ₹124 desserts under a ₹150 cap without accounting for ₹40 delivery. The MCP menu result now
+includes the configured fee, and a test verifies it. Case 5's ten portions conflict with its ₹400
+profile budget; its backend budget rule stayed enforced. The prior and rerun replies, raw results,
+classifications and manual reclassifications are in [docs/EVALS_PREVIOUS.md](docs/EVALS_PREVIOUS.md)
+and [docs/EVALS.md](docs/EVALS.md).
 
 ## AI usage log
-| AI tool/model | Phase | Tasks | Components | Human review |
-|---|---|---|---|---|
-| Claude (Claude Sonnet 5.5, web app) | 1 | Scaffolding, inspector, tests, docs | All Phase 1 files | Pending |
-| Claude (Claude Sonnet 5.5, web app) | 2 | Schema, migration, importer, auth, tests, docs | `backend/`, `tests/integration/` | Pending |
-| Claude (Claude Sonnet 5.5, web app) | 2 correction | Dataset audit, migration 0002, importer, tests | `backend/`, `config/`, docs | Pending |
-| Claude (Claude Sonnet 5.6, web app) | 3 | Commerce API, migration 0003, simulator, tests, docs | `backend/`, `tests/`, docs | Pending |
-| Claude (Claude Sonnet 5.6, web app) | 4 | Safety, budget, confirmation, migration 0004, tests, docs | `backend/`, `tests/`, docs | Pending |
-| Claude (Claude Sonnet 5.6, web app) | 5 | MCP server, tests, docs | `backend/`, `tests/`, docs | Pending |
-| Copilot SDK (VS Code) | 6 | Integrated Genie agent, chat UI, migration 0005, tests, dependency declarations, docs | `backend/app/agent/`, `backend/app/api/agent.py`, `apps/web/`, `backend/migrations/`, docs/tests | Pending |
 
-## Known limitations
-- Allergen data is as declared; no cross-contamination information.
-- Diet and allergen filtering is basic. Unrecognised allergens (e.g. sesame) are reported as
-  `unverified_allergens` in search and menus, and block adding to cart, preview and placement.
-- The delivery fee is a configured flat placeholder. There is no per-dish stock data.
-- The backend cannot prove a human said yes. Orders up to the threshold rely on the client asking;
-  above it, only a holder of `TRUSTED_APPROVAL_KEY` can record approval.
-- An "explicit" budget is whatever the authenticated client sends; a model could raise it.
-- ETA is an estimate without routing or traffic.
-- No rate limiting: the public eval endpoint creates a user per call, and login is unthrottled.
-- No token revocation (deactivating a user does block their tokens).
-- Injection detection in the audit is heuristic and mainly English.
-- Collection roles and relationships in the audit are guesses to be verified.
+The table records development assistance noted in the project history. “Pending” means no human
+review has been recorded; it is not a claim that a review happened.
 
-- MCP has no tool to remove cart items; see [docs/MCP.md](docs/MCP.md).
+| AI tool/model | Phase | Work recorded | Human review |
+|---|---:|---|---|
+| Claude (Claude Sonnet 5.5, web app) | 1 | Scaffolding, inspector, tests, docs | Pending |
+| Claude (Claude Sonnet 5.5, web app) | 2 | Schema, migration, importer, auth, tests, docs | Pending |
+| Claude (Claude Sonnet 5.5, web app) | 2 correction | Dataset audit, migration 0002, importer, tests | Pending |
+| Claude (Claude Sonnet 5.6, web app) | 3–5 | Commerce, safety, MCP server, tests, docs | Pending |
+| Copilot SDK (VS Code) | 6 | Genie agent, chat UI, migration and tests | Pending |
+| OpenAI Codex (this work session) | 7 | Streaming chat/tool trace, demo seed, documentation, eval review and spoken replies | Pending |
 
-## Secret scanning
-```bash
-uvx pre-commit install --hook-type pre-commit
-uvx pre-commit run --all-files
-gitleaks git .   # full history; needs the gitleaks binary, run before pushing
-```
+## Useful references
 
-## Genie web agent
-Chat UI at `/genie`. Setup and limits: [docs/AGENT.md](docs/AGENT.md).
+- [API contract](docs/API_CONTRACT.md)
+- [MCP guide](docs/MCP.md)
+- [Agent constraints](docs/AGENT.md)
+- [Database notes](docs/DATABASE.md)
+- [Submission checklist](docs/SUBMISSION_CHECKLIST.md)

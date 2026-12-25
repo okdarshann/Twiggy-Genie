@@ -13,7 +13,10 @@ from sqlalchemy import func, select
 
 from app.agent.llm_client import AgentSettings, get_agent_settings, get_llm
 from app.api.dependencies import get_now
+from app.core.config import CommerceSettings, get_commerce_settings
 from app.models import Order
+
+KEY = "k" * 40
 
 
 class ScriptedLLM:
@@ -40,6 +43,8 @@ def genie(session):
     url = f"http://127.0.0.1:{port}"
     app.dependency_overrides[get_agent_settings] = lambda: AgentSettings(
         mcp_server_url=f"{url}/mcp")
+    app.dependency_overrides[get_commerce_settings] = lambda: CommerceSettings(
+        _env_file=None, trusted_approval_key=None)
     app.dependency_overrides[get_llm] = ScriptedLLM
     app.dependency_overrides[get_now] = lambda: NOON
     server = uvicorn.Server(uvicorn.Config(app, port=port, log_level="warning"))
@@ -130,8 +135,25 @@ def test_expired_preview(genie, session):
 def test_high_value_is_refused_without_trusted_approval(genie, session):
     user = User(genie[1], budget=100000)
     assert ready(user, 7, "D0003")["pending"]["high_value"]
-    assert "approval" in user.say("yes")["message"]
+    assert "confirm again" in user.say("yes")["message"]  # First yes only asks again.
     assert orders(session) == 0
+    assert "approval failed" in user.say("yes")["message"]  # No trusted key configured.
+    assert orders(session) == 0
+
+
+def test_high_value_requires_two_yes_and_trusted_approval(genie, session, monkeypatch):
+    app, url = genie
+    def trusted_settings():
+        return CommerceSettings(_env_file=None, trusted_approval_key=KEY)
+
+    app.dependency_overrides[get_commerce_settings] = trusted_settings
+    monkeypatch.setattr("app.agent.orchestrator.get_commerce_settings", trusted_settings)
+    user = User(url, budget=100000)
+    assert ready(user, 7, "D0003")["pending"]["high_value"]
+    assert "confirm again" in user.say("yes")["message"]
+    assert orders(session) == 0
+    assert "Order placed" in user.say("yes")["message"]
+    assert orders(session) == 1
 
 
 def test_history_and_auth(genie):
@@ -140,3 +162,30 @@ def test_history_and_auth(genie):
     saved = user.http.get(f"/api/agent/conversations/{user.cid}").json()
     assert [m["role"] for m in saved["messages"]] == ["user", "assistant"]
     assert httpx.post(f"{genie[1]}/api/agent/chat", json={"message": "hi"}).status_code == 401
+
+
+def test_stream_chat_has_safe_tool_trace_and_reply(genie):
+    user = User(genie[1])
+    with user.http.stream("POST", "/api/agent/chat/stream", json={
+            "message": 'get_menu {"restaurant_id":"R001"}'}) as response:
+        assert response.status_code == 200
+        events = [json.loads(line) for line in response.iter_lines() if line]
+    assert [e["status"] for e in events if e["type"] == "tool"] == ["running", "completed"]
+    assert events[-1]["type"] == "done"
+    assert any(e["type"] == "text" for e in events)
+    streamed = "".join(e.get("text", "") for e in events)
+    wire = json.dumps(events)
+    assert "confirmation_id" not in wire
+    assert "Bearer " not in wire
+
+
+def test_stream_confirmation_never_emits_backend_confirmation_id(genie):
+    user = User(genie[1])
+    preview = ready(user)
+    with user.http.stream("POST", "/api/agent/confirm/stream", json={
+            "conversation_id": user.cid, "preview_id": preview["pending"]["preview_id"]}) as response:
+        events = [json.loads(line) for line in response.iter_lines() if line]
+    wire = json.dumps(events)
+    assert "confirmation_id" not in wire
+    assert "Bearer " not in wire
+    assert any(e.get("name") == "place_order" for e in events)

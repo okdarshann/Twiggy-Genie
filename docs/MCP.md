@@ -28,7 +28,7 @@ flowchart TD
 |---|---|---|
 | `search_restaurants` | `city?`, `cuisine?`, `min_rating?`, `max_eta_minutes?`, `include_closed?`, `veg_only?`, `min_price?`, `max_price?`, `max_spice_level?`, `page?`, `page_size?` (default 10) | `items[]`, `total`, `city`, `eta_basis`, allergen notice |
 | `get_menu` | `restaurant_id` | `restaurant`, `dishes[]` compatible with the profile |
-| `add_to_cart` | `dish_id`, `quantity?` (1-99, default 1; adds) | cart |
+| `add_to_cart` | `dish_id`, `quantity?` (-99 to 99, default 1; positive adds, negative removes, zero rejected) | cart |
 | `view_cart` | none | cart: lines, fee, `payable_total`, budget |
 | `preview_order` | `address_id?` | `confirmation_id`, `expires_at`, `preview`, `summary`, `high_value_approval_required` |
 | `place_order` | `confirmation_id` | order |
@@ -61,6 +61,8 @@ Success results carry `structuredContent`, plus text with a one-line summary and
   earlier through REST still applies, as in Phase 4.
 - The approval key is removed from the settings given to tools. Orders above ₹2,000 need
   `POST /api/orders/approve` from the trusted app with the same `confirmation_id`.
+  No MCP tool or argument can provide approval, so external MCP clients cannot complete orders
+  above ₹2,000.
 - Host and Origin are checked. Localhost is allowed only when `APP_ENV` is not `production`.
   Set `MCP_PUBLIC_URL` (https in production); add others with `MCP_ALLOWED_HOSTS` and
   `MCP_ALLOWED_ORIGINS`. Behind a proxy, the `Host` header must match one of these.
@@ -103,10 +105,10 @@ Restaurants open by Indian time. Outside opening hours search is empty unless `i
 is true, and ordering is refused.
 
 ## Known limitations
-- No tool removes, reduces or clears cart items. A cart holds one restaurant, so switching needs
-  `DELETE /api/cart` (REST).
+- `add_to_cart` reduces or removes a line with a negative quantity. A cart holds one restaurant, so
+  switching restaurants still needs `DELETE /api/cart` (REST).
 - The backend cannot prove the user said yes before `place_order`; orders up to ₹2,000 rely on the
-  client asking. A third-party assistant cannot complete high-value approval by itself.
+  client asking. A third-party assistant cannot complete high-value orders above ₹2,000.
 - `preview_order` returns the user's own delivery address and phone number to the assistant.
 - No rate limiting. No OAuth discovery. Delivery fee (₹40) is an unconfirmed placeholder.
 - Not tested: HTTPS deployment, a reverse proxy, Claude Desktop or other third-party assistants.

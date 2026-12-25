@@ -24,6 +24,7 @@ node_modules/
 # Generated files
 .DS_Store
 *.log
+usage.jsonl
 .coverage
 htmlcov/
 

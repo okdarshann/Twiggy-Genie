@@ -7,11 +7,31 @@ ordering, dietary/allergen/budget/ETA constraints, explicit confirmation and inj
 ## Stack
 Python 3.12, FastAPI, PostgreSQL, SQLAlchemy 2.x, Alembic, Pydantic v2, pydantic-settings, uv,
 official MCP Python SDK (Streamable HTTP), React 18 and Vite. The web client is in `apps/web`; a
-Next.js frontend is not built.
+React/Vite frontend is built by the Vercel build hook and served from the FastAPI app.
 
 ## Current phase
-Phase 6 (Genie agent, chat API and web client) implemented and verified on PostgreSQL 16:
-`uv run pytest -q` (236 passed), including migration `0005` and agent/MCP confirmation tests using a
+Phase 7 (streaming chat, demo accounts, docs, evals, and spoken replies) is implemented. The additive
+NDJSON chat and confirm endpoints stream provider text deltas plus safe tool name/status events; the
+existing JSON endpoints remain available. The web trace hides tool arguments and confirmation IDs.
+Demo accounts seed idempotently from three password environment variables. The architecture guide
+is now at the repository root, and the README documents setup, demo logins, MCP, safety, eval results,
+and AI usage. Browser speech synthesis has a chat on/off toggle. Latest verification: 248 tests
+passed on PostgreSQL 16 and the web production build passed. The agent now has bounded transient
+provider retries, backoff, fallback, and streaming retry protection after visible output. The spaced
+25-intent rerun scored 13/25 (52%) raw and 18/25 (72%) after five explicitly marked scoring
+reclassifications; no reply surfaced a model-unavailable error. Full replies and prior results are in
+`docs/EVALS.md` and `docs/EVALS_PREVIOUS.md`. Gitleaks scanned 10 Git commits with no history findings;
+the working tree had four generic API-key findings in `.env` and `backend/.env`. Neither file was
+edited. Cost was not calculated because token prices were not supplied. Human review remains pending.
+Vercel Hobby/Neon preparation added the custom FastAPI entry point, frontend build hook, and static
+bundle inclusion. JSON/TOML validation and the configured Vite build passed. Vercel CLI is not
+installed, so no Vercel runtime build or deployment smoke test was run. `/mcp` remains stateless and
+uses the same deployed host; streaming remains bounded by the 300-second Hobby Function duration.
+The always-running order simulator cannot progress automatically on Hobby: its second-scale loop
+needs an external worker or a different scheduling design. Details: `docs/VERCEL.md`.
+The previous Phase 6 (Genie agent,
+chat API and web client) was implemented and verified on PostgreSQL 16:
+`uv run pytest -q` (238 passed), including migration `0005` and agent/MCP confirmation tests using a
 scripted model. `GET /genie` returned 200 with a Content Security Policy. The real dataset is
 available and the Phase 5 MCP flow was previously verified against it. The React/Vite client now
 contains a public Twiggy landing page, account registration/login, and protected Genie chat at
@@ -31,7 +51,12 @@ page now has a responsive orange hero with a city-aware search form and floating
 service cards, and burger/pizza cut-outs on larger screens; the lower sections and floating orb
 with page scroll progress remain. Build, desktop/mobile browser checks, image loading, and the
 search-to-Genie handoff passed. The orb SVG artwork was updated and rendered in both landing-page
-orb instances; the web build passed. A live LLM provider remains untested. Human review pending.
+orb instances; the web build passed. A live provider was evaluated in Phase 7; see `docs/EVALS.md`.
+Human review pending.
+The Genie web flow now asks for a second confirmation above the ₹2,000 threshold and needs the
+server-only `TRUSTED_APPROVAL_KEY`; MCP tools still cannot approve high-value orders. MCP cart
+lines can be reduced or removed with negative quantities. A live-intent evaluation script is
+available, but its results have not been run or reviewed.
 Details and limits: `docs/AGENT.md`.
 
 ## Previous phase
@@ -50,7 +75,7 @@ uploaded dataset on PostgreSQL 16.
 - Verified locally: `uv run alembic upgrade head`, importer dry-run, first apply (120 restaurants,
   3,000 dishes, zero errors/warnings), second apply (all unchanged), and `uv run pytest -q`
   (45 passed) on Python 3.12.3 / PostgreSQL 16
-- Not executed: Docker Compose, Gitleaks. Not verified by a human: everything
+- Not verified by a human: everything
 
 - Phase 3: search, menus, ETA, opening hours, profile filtering, allergen aliases, carts, internal
   order creation, tracking, cancellation, simulator, migration 0003
@@ -66,7 +91,7 @@ uploaded dataset on PostgreSQL 16.
 - Phase 5: Streamable HTTP MCP server with eight authenticated tools.
   Verified with 214 passing tests and a real-data MCP client flow.
 - Phase 6: OpenAI-compatible tool-calling agent, per-user conversations, server-enforced preview
-  confirmation, migration 0005, and a standalone `/genie` chat page. Verified with 236 passing
+  confirmation, migration 0005, and a standalone `/genie` chat page. Verified with 238 passing
   tests on PostgreSQL 16 (scripted model), migration tests, and a `/genie` HTTP smoke test.
 
 ## Phase 3 files
@@ -84,7 +109,9 @@ Changed: `main.py`, `api/dependencies.py`, `core/config.py`, `database/session.p
 - Ahmedabad is unsupported (no restaurants in the dataset).
 - City-centre coordinates come from the brief and are not verified against OSM.
 - No per-dish availability data. No rate limiting.
-- Human review of Phases 2–6; Docker Compose and Gitleaks have not been run.
+- Human review of Phases 2–7. Gitleaks ran against the working tree and 10 Git commits; four
+  generic-key findings remain in the unedited local `.env` files. Docker Compose started local
+  PostgreSQL for the latest tests and evaluation.
 
 ## Confirmed architecture decisions
 - Cart additions and order creation reject dishes that conflict with the profile
@@ -101,17 +128,18 @@ Changed: `main.py`, `api/dependencies.py`, `core/config.py`, `database/session.p
 - Human review of the Phase 3 API and migration changes
 
 ## Pending work
-Live LLM/browser validation, high-value approval in the web app, deployment, evaluation with the
-40 intents, and a production frontend.
+Review the remaining eval failures, perform a live browser check of streamed replies, tool trace and
+spoken replies, complete human review, and decide whether to deploy. No deployment was performed.
 
 ## Submission readiness
-See `docs/SUBMISSION_CHECKLIST.md`. Phase 6 tests and the `/genie` HTTP response are verified;
-live-model, browser, deployment, secret-scan and human-review checks remain.
+See `docs/SUBMISSION_CHECKLIST.md`. The current test suite, production build, 25-intent live eval and
+Gitleaks scans were run. Browser voice behavior, deployment and human review remain outstanding.
 
 ## Next step
-Human-review the Phase 6 confirmation and prompt-injection safeguards, configure a live LLM, and
-continue only with the next scope defined by the official brief.
+Review the seven remaining failed eval cases in `docs/EVALS.md`; keep the explicit profile budget
+and high-value confirmation checks fail-closed.
 
 ## Phase 6 limitations
-No high-value approval flow in the web UI. No live LLM provider or browser-based interaction has
-been verified. See `docs/AGENT.md`.
+The backend cannot prove that the user was asked a second time; only the trusted web orchestration
+layer can record high-value approval, and MCP tools remain unable to do so. Browser validation of the
+new streaming and spoken replies is still pending. See `docs/AGENT.md`.

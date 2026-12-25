@@ -137,25 +137,43 @@ def build_server(provide: Callable[[Callable], Any]) -> MCPServer:
         def operation(session: Session, user: User, now, settings) -> CallToolResult:
             data = jsonable_encoder(restaurant_views.menu(
                 restaurant_id, MenuQuery(), user, session, now, settings))
+            data["delivery_fee"] = str(settings.delivery_fee_inr)
             open_note = ("" if data["restaurant"]["is_accepting_orders"]
                          else " The restaurant is NOT accepting orders right now.")
-            return _result(f"{len(data['dishes'])} compatible dish(es).{open_note}", data)
+            return _result(
+                f"{len(data['dishes'])} compatible dish(es). Add the delivery fee of "
+                f"₹{settings.delivery_fee_inr:.2f} when checking total price caps.{open_note}",
+                data)
 
         return run(ctx, operation, not_found="RESTAURANT_NOT_FOUND")
 
     @server.tool(annotations=ToolAnnotations(destructive_hint=False, open_world_hint=False))
     def add_to_cart(
         ctx: Context, dish_id: DishId,
-        quantity: Annotated[int, Field(ge=1, le=99, description="Number to ADD to the cart")] = 1,
+        quantity: Annotated[int, Field(
+            ge=-99, le=99,
+            description="Change in quantity: positive adds, negative removes")] = 1,
     ) -> CallToolResult:
-        """Add a dish to the user's cart. Calling it twice adds the quantity twice.
+        """Add or remove units of a dish. To swap, remove one dish (negative) and add another.
 
         A cart holds one restaurant. Diet, allergen, availability and budget rules apply;
         a refused addition leaves the cart unchanged.
         """
         def operation(session: Session, user: User, now, settings) -> CallToolResult:
-            cart = carts.add_item(session, user, dish_id, quantity, now=now, settings=settings)
-            return _result(f"Added. Total payable: ₹{cart.payable_total:.2f}.",
+            if quantity > 0:
+                cart = carts.add_item(session, user, dish_id, quantity, now=now, settings=settings)
+            else:
+                line = next((i for i in carts.view_cart(
+                    session, user, now=now, settings=settings).items if i.dish_id == dish_id), None)
+                if line is None or quantity == 0:
+                    return _error("CART_CONFLICT", "Nothing to change for that dish")
+                if line.quantity + quantity > 0:
+                    carts.update_item(session, user, dish_id, line.quantity + quantity,
+                                      now=now, settings=settings)
+                else:
+                    carts.remove_item(session, user, dish_id)
+                cart = carts.view_cart(session, user, now=now, settings=settings)
+            return _result(f"Cart updated. Total payable: ₹{cart.payable_total:.2f}.",
                            jsonable_encoder(cart))
 
         return run(ctx, operation, not_found="DISH_NOT_FOUND", conflict="CART_CONFLICT")

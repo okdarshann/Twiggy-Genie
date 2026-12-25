@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { api, useGet, useAct, J, token } from './api'
+import { api, apiStream, useGet, useAct, J, token } from './api'
 import { GenieOrb } from './GenieOrb'
 import { photo } from './food'
 import { Basket } from './basket'
@@ -8,6 +8,14 @@ import './genie.css'
 
 const IDEAS = ['Spicy veg food under ₹300', 'Show me the best pizza', 'Jain food without onion or garlic']
 const isPhone = () => matchMedia('(max-width: 760px)').matches
+// Voice input uses the browser's speech recognition; not every browser has it.
+const Speech = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+const MIC_ERRORS: Record<string, string> = {
+  'not-allowed': 'Microphone access is blocked. Allow it in your browser settings and try again.',
+  'audio-capture': 'No microphone was found.',
+  'no-speech': 'I did not hear anything. Tap the mic and try again.',
+  network: 'Voice input needs an internet connection and a supported browser.',
+}
 
 // Formats bold text and bullets, and highlights prices and delivery times.
 const HIGHLIGHT = /(\*\*.+?\*\*|₹\s?\d[\d,]*(?:\.\d+)?|≈?\d+\s?min(?:utes|s)?\b)/g
@@ -66,23 +74,83 @@ export function Genie() {
   const [cid, setCid] = useState<string | null>(null), [msgs, setMsgs] = useState<J[]>([])
   const [pending, setPending] = useState<J>(), [text, setText] = useState(query.get('q') || '')
   const [open, setOpen] = useState(() => !isPhone())
+  const [speechEnabled, setSpeechEnabled] = useState(false)
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [msgs, pending, a.busy])
+  useEffect(() => () => window.speechSynthesis?.cancel(), [])
+  const speak = (value: string) => {
+    if (!speechEnabled || !('speechSynthesis' in window) || !value.trim()) return
+    window.speechSynthesis.cancel()
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance(value))
+  }
+
+  const [listening, setListening] = useState(false), [micError, setMicError] = useState('')
+  const mic = useRef<any>(null)
+  const stopMic = () => { mic.current?.abort(); mic.current = null; setListening(false) }
+  useEffect(() => () => mic.current?.abort(), [])
+  const toggleMic = () => {
+    if (listening) { mic.current?.stop(); return }  // stop() keeps the last words
+    const rec = new Speech(), before = text.trim()
+    rec.lang = 'en-IN'
+    rec.interimResults = true
+    rec.onresult = (e: any) => {
+      if (mic.current !== rec) return
+      const heard = Array.from(e.results, (r: any) => r[0].transcript).join('')
+      setText([before, heard.trim()].filter(Boolean).join(' ').slice(0, 2000))
+    }
+    rec.onerror = (e: any) => {
+      if (mic.current === rec && e.error !== 'aborted') setMicError(MIC_ERRORS[e.error] ?? 'Voice input failed. Please try again.')
+    }
+    rec.onend = () => { if (mic.current === rec) { mic.current = null; setListening(false) } }
+    setMicError('')
+    try { rec.start(); mic.current = rec; setListening(true) }
+    catch { setMicError('Voice input could not start. Please try again.') }
+  }
 
   const send = (path: string, body: J, said: string) => a.run(async () => {
     setMsgs(m => [...m, { role: 'user', message: said }]); setPending(undefined)
+    if (path === '/agent/chat' || path === '/agent/confirm') {
+      setMsgs(m => [...m, { role: 'assistant', message: '', data: [], trace: [] }])
+      let completed: J | undefined
+      let spokenText = ''
+      const streamPath = path === '/agent/chat' ? '/agent/chat/stream' : '/agent/confirm/stream'
+      await apiStream(streamPath, body, event => {
+        if (event.type === 'tool') setMsgs(m => m.map((item, i) => i === m.length - 1
+          ? { ...item, trace: [...(item.trace || []), event] } : item))
+        if (event.type === 'text') {
+          spokenText += event.text
+          setMsgs(m => m.map((item, i) => i === m.length - 1
+            ? { ...item, message: item.message + event.text } : item))
+        }
+        if (event.type === 'replace') {
+          spokenText = event.text
+          setMsgs(m => m.map((item, i) => i === m.length - 1
+            ? { ...item, message: event.text } : item))
+        }
+        if (event.type === 'done') completed = event
+      })
+      if (!completed) throw Error('Chat stream ended before completion')
+      setCid(completed.conversation_id); setPending(completed.pending)
+      speak(spokenText)
+      setMsgs(m => m.map((item, i) => i === m.length - 1
+        ? { ...item, data: completed!.data || [], status: completed!.status } : item))
+      await list.load(); await cart.load()
+      return
+    }
     const r = await api(path, 'POST', body)
     setCid(r.conversation_id)
     setPending(r.pending)
     setMsgs(m => [...m, { role: 'assistant', ...r }])
+    speak(r.message)
     await list.load()
     await cart.load()
   })
 
   const say = (said: string) => send('/agent/chat', { conversation_id: cid, message: said }, said)
   const closeOnPhone = () => { if (isPhone()) setOpen(false) }
-  const newChat = () => { setCid(null); setMsgs([]); setPending(undefined); setText(''); closeOnPhone() }
+  const newChat = () => { stopMic(); setMicError(''); setCid(null); setMsgs([]); setPending(undefined); setText(''); closeOnPhone() }
   const show = (id: string) => {
+    stopMic(); setMicError('')
     setCid(id); setMsgs([]); setPending(undefined); closeOnPhone()
     a.run(async () => { const h = await api('/agent/conversations/' + id); setMsgs(h.messages); setPending(h.pending) })
   }
@@ -90,6 +158,7 @@ export function Genie() {
   const submit = (e?: FormEvent) => {
     e?.preventDefault()
     if (!text.trim() || a.busy) return
+    stopMic()
     send('/agent/chat', { conversation_id: cid, message: text }, text)
     setText('')
   }
@@ -118,7 +187,6 @@ export function Genie() {
         <span>Twiggy Genie</span>
       </div>
       <button type="button" className="gnx-item" onClick={newChat}><span>＋</span> New chat</button>
-      <Link to="/" className="gnx-item"><span>⌂</span> Home</Link>
 
       <p className="gnx-label">Recent chats</p>
       <div className="gnx-history">
@@ -137,6 +205,9 @@ export function Genie() {
     <main className={empty ? 'gnx-main empty' : 'gnx-main'}>
       {empty ? <h1><GenieOrb /> What shall we eat?</h1> : <div className="gnx-thread"><div className="gnx-col">
         {msgs.map((m, n) => <div key={n} className={'gnx-msg ' + m.role}>
+          {m.trace?.length > 0 && <div className="gnx-trace" aria-label="Tool call trace">
+            {m.trace.map((step: J, k: number) => <div key={k}><code>{step.name}</code><span>{step.status}</span></div>)}
+          </div>}
           {billOf(m.data) ? <Bill {...billOf(m.data)!} />
             : <p>{m.role === 'user' ? m.message : rich(m.message)}</p>}
           {m.data?.map((c: J, k: number) => <div className="gnx-cards" key={k}>
@@ -155,10 +226,10 @@ export function Genie() {
         </div>)}
         {a.busy && <Thinking />}
         {pending && !a.busy && <div className="gnx-confirm">
-          <span>{pending.high_value ? 'This order needs a separate approval.' : 'Add something else, or pay cash when it arrives.'}</span>
+          <span>{pending.high_value ? 'High-value order: you will be asked to confirm twice.' : 'Add something else, or pay cash when it arrives.'}</span>
           <div>
             <button type="button" className="alt" onClick={addMore}>Add more items</button>
-            {!pending.high_value && <button type="button" onClick={() => send('/agent/confirm', { conversation_id: cid, preview_id: pending.preview_id }, 'Pay bill on delivery')}>Pay bill on delivery</button>}
+            {<button type="button" onClick={() => send('/agent/confirm', { conversation_id: cid, preview_id: pending.preview_id }, 'Pay bill on delivery')}>Pay bill on delivery</button>}
           </div>
         </div>}
         {!pending && !a.busy && last?.placed && <div className="gnx-confirm">
@@ -170,13 +241,26 @@ export function Genie() {
 
       <div className="gnx-dock gnx-col">
         {a.error && <p role="alert" className="gnx-error">{a.error}</p>}
+        {micError && <p role="alert" className="gnx-error">{micError}</p>}
         <form className="gnx-box" onSubmit={submit}>
-          <textarea aria-label="Message" rows={1} maxLength={2000} value={text} placeholder="How can I help you today?" onChange={e => setText(e.target.value)} onKeyDown={onKey} />
+          <textarea aria-label="Message" rows={1} maxLength={2000} value={text} placeholder={listening ? 'Listening…' : 'How can I help you today?'} onChange={e => { stopMic(); setText(e.target.value) }} onKeyDown={onKey} />
+          {Speech && <button type="button" className={listening ? 'gnx-mic on' : 'gnx-mic'} onClick={toggleMic}
+            aria-label={listening ? 'Stop voice input' : 'Start voice input'} title={listening ? 'Stop' : 'Speak'} aria-pressed={listening}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+            </svg>
+          </button>}
+          {'speechSynthesis' in window && <button type="button" className={speechEnabled ? 'gnx-voice on' : 'gnx-voice'}
+            onClick={() => { const next = !speechEnabled; setSpeechEnabled(next); if (!next) window.speechSynthesis.cancel() }}
+            aria-label={speechEnabled ? 'Turn spoken replies off' : 'Turn spoken replies on'}
+            title={speechEnabled ? 'Spoken replies on' : 'Spoken replies off'} aria-pressed={speechEnabled}>
+            {speechEnabled ? 'Voice on' : 'Voice off'}
+          </button>}
           <button aria-label="Send message" disabled={a.busy || !text.trim()}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
           </button>
         </form>
-        {empty && <div className="gnx-ideas">{IDEAS.map(s => <button type="button" key={s} onClick={() => setText(s)}>{s}</button>)}</div>}
+        {empty && <div className="gnx-ideas">{IDEAS.map(s => <button type="button" key={s} onClick={() => { stopMic(); setText(s) }}>{s}</button>)}</div>}
         <small>Allergen data is as declared. Please verify ingredients with the restaurant.</small>
       </div>
     </main>

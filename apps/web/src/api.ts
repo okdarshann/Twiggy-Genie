@@ -19,6 +19,26 @@ export async function api(path: string, method = 'GET', body?: J): Promise<J> {
   if (!r.ok) throw Error(typeof d.detail === 'string' ? d.detail : d.detail?.map((e: J) => `${e.loc.at(-1)}: ${e.msg}`).join(', ') || 'Request failed')
   return d
 }
+export async function apiStream(path: string, body: J, onEvent: (event: J) => void): Promise<void> {
+  const r = await fetch('/api' + path, { method: 'POST', body: JSON.stringify(body), headers: {
+    'Content-Type': 'application/json', ...(token.get() ? { Authorization: 'Bearer ' + token.get() } : {}) } })
+  if (r.status === 401 && token.get()) token.clear()
+  if (!r.ok || !r.body) throw Error('Chat request failed')
+  const reader = r.body.getReader(), decoder = new TextDecoder()
+  let buffer = ''
+  while (true) {
+    const { value, done } = await reader.read()
+    buffer += decoder.decode(value, { stream: !done })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() || ''
+    for (const line of lines) if (line.trim()) {
+      const event = JSON.parse(line)
+      if (event.type === 'error') throw Error(event.message || 'Chat request failed')
+      onEvent(event)
+    }
+    if (done) break
+  }
+}
 export function useGet(path: string) {
   const [data, setData] = useState<J>(), [error, setError] = useState('')
   const load = useCallback(() => api(path).then(d => { setData(d); setError('') }, e => setError(e.message)), [path])

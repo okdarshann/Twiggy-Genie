@@ -1,10 +1,13 @@
 """Authenticated Genie endpoints. Identity comes only from the bearer token."""
 import json
+import re
 import uuid
+import asyncio
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
@@ -70,7 +73,8 @@ def _pending_view(pending):
     return pending and {k: pending[k] for k in ("preview_id", "expires_at", "high_value")}
 
 
-def _turn(session, user, conversation_id, message, preview_id, token, settings, llm, now):
+def _turn(session, user, conversation_id, message, preview_id, token, settings, llm, now,
+          emit=None):
     if not settings.agent_enabled:
         raise HTTPException(503, "Genie is disabled")
     if conversation_id is None:
@@ -100,7 +104,8 @@ def _turn(session, user, conversation_id, message, preview_id, token, settings, 
     session.commit()  # Release locks: the MCP tools lock the user's rows themselves.
 
     out = run_turn(settings=settings, token=token, llm=llm, history=history, message=message,
-                   pending=pending, confirmed_click=preview_id is not None, profile=about, now=now)
+                   pending=pending, confirmed_click=preview_id is not None, profile=about, now=now,
+                   emit=emit)
 
     conversation = _owned(session, user, cid, lock=True)
     conversation.pending = out["pending"]
@@ -111,6 +116,90 @@ def _turn(session, user, conversation_id, message, preview_id, token, settings, 
     session.commit()
     return {"conversation_id": cid, "message": out["message"], "status": out["status"],
             "data": out["calls"], "pending": _pending_view(out["pending"])}
+
+
+def _event(value: dict) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n"
+
+
+_SENSITIVE_KEY = re.compile(r"(?:password|secret|token|api[_-]?key|confirmation[_-]?id)", re.I)
+_SENSITIVE_VALUE = re.compile(r"(?i)(\bBearer\s+\S+|\bsk-[A-Za-z0-9_-]{12,}|\beyJ[A-Za-z0-9_-]{20,}|\b[A-Za-z0-9_-]{40,}\b)")
+
+
+def _safe_stream_data(calls: list[dict]) -> list[dict]:
+    def clean(value):
+        if isinstance(value, dict):
+            return {key: clean(item) for key, item in value.items()
+                    if not _SENSITIVE_KEY.search(str(key)) and key != "arguments"}
+        if isinstance(value, list):
+            return [clean(item) for item in value]
+        if isinstance(value, str):
+            return _SENSITIVE_VALUE.sub("[redacted]", value)
+        return value
+
+    return [{"tool": call.get("tool"), "result": clean(call.get("result", {}))}
+            for call in calls]
+
+
+def _stream_response(session, user, conversation_id, message, preview_id, token, settings, llm,
+                     now):
+    queue: asyncio.Queue[dict | None] = asyncio.Queue()
+    loop = asyncio.get_running_loop()
+    streamed_text = False
+
+    def publish(item: dict) -> None:
+        nonlocal streamed_text
+        if item.get("type") in {"text", "replace"} and isinstance(item.get("text"), str):
+            item = {**item, "text": _SENSITIVE_VALUE.sub("[redacted]", item["text"])}
+        if item.get("type") == "text":
+            streamed_text = True
+        loop.call_soon_threadsafe(queue.put_nowait, item)
+
+    async def generate():
+        task = asyncio.create_task(asyncio.to_thread(
+            _turn, session, user, conversation_id, message, preview_id,
+            token.credentials, settings, llm, now, publish))
+        try:
+            while True:
+                get_event = asyncio.create_task(queue.get())
+                done, _ = await asyncio.wait({get_event, task}, return_when=asyncio.FIRST_COMPLETED)
+                if get_event in done:
+                    item = get_event.result()
+                    if item is not None:
+                        yield _event(item)
+                    continue
+                get_event.cancel()
+                result = await task
+                reply_text = result["message"]
+                if not streamed_text:
+                    for offset in range(0, len(reply_text), 80):
+                        safe_text = _SENSITIVE_VALUE.sub("[redacted]", reply_text[offset:offset + 80])
+                        yield _event({"type": "text", "text": safe_text})
+                yield _event({"type": "done", "conversation_id": str(result["conversation_id"]),
+                              "status": result["status"], "pending": result["pending"],
+                              "data": _safe_stream_data(result["data"])})
+                break
+        except Exception:
+            yield _event({"type": "error", "message": "The chat request failed."})
+
+    return StreamingResponse(generate(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.post("/chat/stream")
+async def stream_chat(body: ChatRequest, user: CurrentUser, session: DbSession, now: Now,
+                      token: Token, settings: Settings, llm: LLM):
+    """NDJSON stream of safe tool status events and the assistant reply."""
+    return _stream_response(session, user, body.conversation_id, body.message, None,
+                            token, settings, llm, now)
+
+
+@router.post("/confirm/stream")
+async def stream_confirm(body: ConfirmRequest, user: CurrentUser, session: DbSession, now: Now,
+                         token: Token, settings: Settings, llm: LLM):
+    """Stream the trusted confirmation flow without exposing its backend confirmation ID."""
+    return _stream_response(session, user, body.conversation_id, "Confirm order", body.preview_id,
+                            token, settings, llm, now)
 
 
 @router.post("/chat")

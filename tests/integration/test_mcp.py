@@ -173,7 +173,9 @@ def test_full_flow(mcp, session):
     token = mcp.token()
     found = mcp.ok(token, "search_restaurants")
     assert "R001" in [r["id"] for r in found["items"]]
-    assert "D0001" in [d["id"] for d in mcp.ok(token, "get_menu", restaurant_id="R001")["dishes"]]
+    menu = mcp.ok(token, "get_menu", restaurant_id="R001")
+    assert "D0001" in [d["id"] for d in menu["dishes"]]
+    assert menu["delivery_fee"] == "40.00"
     mcp.ok(token, "add_to_cart", dish_id="D0001", quantity=2)
     assert mcp.ok(token, "view_cart")["payable_total"] == "239.00"
     preview = mcp.ok(token, "preview_order")
@@ -236,6 +238,17 @@ def test_search_and_lookup_errors(mcp):
     assert mcp.call(token, "add_to_cart", dish_id="D0001", quantity=0).is_error
     mcp.ok(token, "add_to_cart", dish_id="D0001")
     mcp.refused(token, "add_to_cart", "CART_CONFLICT", dish_id="D0005")
+
+
+def test_cart_quantity_can_be_reduced_or_removed(mcp):
+    token = mcp.token()
+    cart = mcp.ok(token, "add_to_cart", dish_id="D0001", quantity=3)
+    assert cart["items"][0]["quantity"] == 3
+    cart = mcp.ok(token, "add_to_cart", dish_id="D0001", quantity=-1)
+    assert cart["items"][0]["quantity"] == 2
+    cart = mcp.ok(token, "add_to_cart", dish_id="D0001", quantity=-99)
+    assert cart["items"] == []
+    mcp.refused(token, "add_to_cart", "CART_CONFLICT", dish_id="D0001", quantity=-1)
 
 
 def test_budget(mcp):
@@ -301,7 +314,8 @@ def test_high_value_threshold(mcp, session, price, needs_approval):
                             confirmation_id=confirmation)
         assert KEY not in str(error)
         mcp.refused(token, "place_order", "HIGH_VALUE_APPROVAL_REQUIRED",
-                    confirmation_id=confirmation, approval_key=KEY, explicit_approval=True)
+                    confirmation_id=confirmation, approval_key=KEY, explicit_approval=True,
+                    high_value_total="2000.01")
         assert orders(session) == 0
         approved = httpx.post(
             f"{mcp.url}/api/orders/approve",

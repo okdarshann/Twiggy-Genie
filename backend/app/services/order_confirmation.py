@@ -233,15 +233,22 @@ def record_high_value_approval(
             approval_key.encode(), key.get_secret_value().encode()):
         raise Forbidden("Approval can only be recorded by the trusted application",
                         code="HIGH_VALUE_APPROVAL_INVALID")
+    if explicit_approval is not True:
+        raise Conflict("Explicit approval is required", code="HIGH_VALUE_APPROVAL_INVALID")
+    return _record_reconfirmation(session, user, raw_id, approved_total, now=now,
+                                  settings=settings)
 
+
+def _record_reconfirmation(session: Session, user: User, raw_id: str,
+                           approved_total: Decimal, *, now: datetime,
+                           settings: CommerceSettings) -> dict[str, Any]:
+    """Store trusted approval for a high-value order; the total must match the preview."""
     def invalid(detail: str) -> Conflict:
         return Conflict(detail, code="HIGH_VALUE_APPROVAL_INVALID")
 
     with transaction(session):
         carts.lock_user(session, user)
         confirmation = _usable(session, user, raw_id, now)
-        if explicit_approval is not True:
-            raise invalid("Explicit approval is required")
         if confirmation.final_total <= settings.high_value_order_threshold_inr:
             raise invalid("This order does not need high-value approval")
         if approved_total != confirmation.final_total:

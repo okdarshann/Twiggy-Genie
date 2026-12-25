@@ -103,3 +103,16 @@
 .gnx-cards>button{width:180px;align-content:start;overflow:hidden}
 .gnx-pic{display:block;height:110px;margin:-10px -14px 8px;background-size:cover;background-position:center}
 .gnx-thumb{display:inline-block;width:34px;height:34px;margin-right:8px;border-radius:6px;vertical-align:middle;background-size:cover;background-position:center}
+
+/* mic button */
+.gnx .gnx-box button.gnx-mic{background:none;color:var(--dim);cursor:pointer}
+.gnx .gnx-box button.gnx-mic:hover{background:rgba(127,127,127,.18);color:var(--text)}
+.gnx .gnx-box button.gnx-mic.on{background:var(--accent);color:#fff;animation:gnx-listen 1.4s ease-out infinite}
+@keyframes gnx-listen{from{box-shadow:0 0 0 0 rgba(228,98,31,.6)}to{box-shadow:0 0 0 9px rgba(228,98,31,0)}}
+@media(prefers-reduced-motion:reduce){.gnx .gnx-box button.gnx-mic.on{animation:none}}
+.gnx-trace { display: grid; gap: 4px; margin: 0 0 10px; max-width: 540px; color: #65736c; font-size: 12px; }
+.gnx-trace > div { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 5px 9px; border: 1px solid #e6e9e3; border-radius: 8px; background: #fbfcfa; }
+.gnx-trace code { color: #334b3b; font-family: inherit; font-weight: 600; }
+.gnx-trace span { text-transform: capitalize; }
+.gnx .gnx-box button.gnx-voice{width:auto;padding:0 10px;border-radius:18px;background:none;color:var(--dim);font-size:11px;white-space:nowrap;cursor:pointer}
+.gnx .gnx-box button.gnx-voice.on{background:rgba(228,98,31,.18);color:#ffb487}

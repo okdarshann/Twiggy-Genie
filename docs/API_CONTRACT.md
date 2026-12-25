@@ -9,7 +9,7 @@
 |---|---|---|---|
 | 1 | `search_restaurants` | Find restaurants | Implemented |
 | 2 | `get_menu` | Read a menu | Implemented |
-| 3 | `add_to_cart` | Add an item | Implemented |
+| 3 | `add_to_cart` | Add, reduce or remove an item | Implemented |
 | 4 | `view_cart` | View own cart | Implemented |
 | 5 | `preview_order` | Validate and price; issue confirmation | Implemented |
 | 6 | `place_order` | Place a confirmed order | Implemented |
@@ -39,6 +39,8 @@ Invalid input: 422. Unknown extra keys are ignored.
 | GET, POST /api/addresses | yes | list / create (201) |
 | PATCH, DELETE /api/addresses/{address_id} | yes | 404 if not yours; delete returns 204 |
 | GET /health | no | database check |
+| POST /api/agent/chat/stream | yes | NDJSON text, tool status, and completion events; chat JSON route remains available |
+| POST /api/agent/confirm/stream | yes | NDJSON confirmation flow; confirmation ID is kept server-side |
 
 ## Commerce API (Phase 3; all require a bearer token)
 Errors are `{"detail": ...}`: 401, 404 (unknown or not yours), 409 (state conflict), 422.

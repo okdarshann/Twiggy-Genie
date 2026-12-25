@@ -4,6 +4,8 @@ Twiggy Genie is a food ordering demo with a FastAPI commerce API, an authenticat
 MCP server, an AI chat agent, and a React/Vite web app. Backend safety, allergen, diet, budget,
 order preview, and confirmation rules are enforced in services.
 
+**Live demo:** [https://twiggy-genie-tan-sigma.vercel.app/](https://twiggy-genie-tan-sigma.vercel.app/)
+
 ## Feature status
 
 | Feature | Status |
@@ -18,7 +20,7 @@ order preview, and confirmation rules are enforced in services.
 | Demo login seed | Implemented; passwords come from environment variables |
 | Spoken replies | Browser speech synthesis with an on/off toggle |
 | Live intent evaluation | 25 intents rerun; 18 passed (72%) after five marked scoring reclassifications; see [Evaluation](#evaluation) |
-| Deployment | Not deployed |
+| Deployment | Deployed on Vercel ([twiggy-genie-tan-sigma.vercel.app](https://twiggy-genie-tan-sigma.vercel.app/)) |
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for diagrams, data model, security boundaries, and trade-offs.
 
@@ -142,6 +144,8 @@ Tokens expire according to `ACCESS_TOKEN_EXPIRE_MINUTES` (60 minutes by default)
 the preferred demo login. MCP request setup, tools, and errors are documented in [docs/MCP.md](docs/MCP.md).
 
 ## Vercel Hobby and Neon
+
+Live deployment: [https://twiggy-genie-tan-sigma.vercel.app/](https://twiggy-genie-tan-sigma.vercel.app/)
 
 The proposed Vercel Services config in [vercel.json](vercel.json) builds `app` (FastAPI) and `web`
 (Vite) separately. Public rewrites send API, MCP, health, and API documentation paths to FastAPI;

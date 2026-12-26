@@ -75,7 +75,10 @@ export function Basket({ cart, onChange }: { cart: J, onChange: () => void }) {
             <span>{[to.recipient_name, to.address_line_1, to.area, to.city, to.postal_code].filter(Boolean).join(', ')}</span></>
             : addresses.data && <Link to="/account">Add a delivery address</Link>}
         </footer>
-        <Link to="/account?tab=orders" className="bk-track">Track your order →</Link>
+        <Link to="/account?tab=orders" className="bk-track">
+          Track your order
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+        </Link>
       </div>
     </aside>
   </>

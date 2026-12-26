@@ -40,3 +40,4 @@
 
 .gnx .bk .bk-track{display:block;margin-top:26px;padding:12px;border-radius:12px;background:#c2410c;color:#fff;text-align:center;font-weight:700;text-decoration:none}
 .gnx .bk .bk-track:hover{background:#e4621f}
+.gnx .bk .bk-track{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:16px}

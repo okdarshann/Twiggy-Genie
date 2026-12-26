@@ -18,7 +18,6 @@ order preview, and confirmation rules are enforced in services.
 | Genie web chat | Implemented; configure a model provider key and model |
 | Chat reply streaming and visible tool trace | Implemented with NDJSON endpoints; live provider verification pending |
 | Demo login seed | Implemented; passwords come from environment variables |
-| Spoken replies | Browser speech synthesis with an on/off toggle |
 | Live intent evaluation | 25 intents rerun; 18 passed (72%) after five marked scoring reclassifications; see [Evaluation](#evaluation) |
 | Deployment | Deployed on Vercel ([twiggy-genie-tan-sigma.vercel.app](https://twiggy-genie-tan-sigma.vercel.app/)) |
 
@@ -122,9 +121,7 @@ allergen metadata fails closed where required. Dataset names and descriptions ar
 not affect safety decisions. Declared allergen data cannot establish that a meal is free from
 cross-contamination; verify ingredients with the restaurant.
 
-Voice input uses browser speech recognition when available. Spoken replies use the browser's speech
-synthesis engine and can be turned off in the chat. Supported voices vary by browser and operating
-system.
+Voice input uses browser speech recognition when available.
 
 ## MCP access
 

@@ -16,7 +16,7 @@ export async function api(path: string, method = 'GET', body?: J): Promise<J> {
     'Content-Type': 'application/json', ...(token.get() ? { Authorization: 'Bearer ' + token.get() } : {}) } })
   if (r.status === 401 && token.get()) token.clear()
   const d = r.status === 204 ? null : await r.json().catch(() => ({}))
-  if (!r.ok) throw Error(typeof d.detail === 'string' ? d.detail : d.detail?.map((e: J) => `${e.loc.at(-1)}: ${e.msg}`).join(', ') || 'Request failed')
+  if (!r.ok) throw Error(typeof d.detail === 'string' ? d.detail : d.detail?.map((e: J) => `${e.loc.at(-1)}: ${e.msg}`).join(', ') || `Request failed (HTTP ${r.status} on ${path})`)
   return d
 }
 export async function apiStream(path: string, body: J, onEvent: (event: J) => void): Promise<void> {

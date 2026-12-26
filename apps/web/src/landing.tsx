@@ -82,8 +82,8 @@ export function Landing() {
         </nav>
       </header>
 
-      <img className="lp-food lp-food-burger" src="/assets/landing/burger-hero.png" alt="" />
-      <img className="lp-food lp-food-pizza" src="/assets/landing/pizza-hero.png" alt="" />
+      <img className="lp-food lp-food-burger" src="/assets/landing/burger-hero.webp" alt="" />
+      <img className="lp-food lp-food-pizza" src="/assets/landing/pizza-hero.webp" alt="" />
 
       <div className="lp-wrap lp-home-content">
         <div className="lp-home-heading">

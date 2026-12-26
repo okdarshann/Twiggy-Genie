@@ -4,6 +4,11 @@ import { api, useGet, useAct, J } from './api'
 // Same list as SUPPORTED_CITIES in the backend delivery service.
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune']
 
+export const CITY_STATE: Record<string, string> = {
+  Bengaluru: 'Karnataka', Mumbai: 'Maharashtra', Delhi: 'Delhi',
+  Pune: 'Maharashtra', Chennai: 'Tamil Nadu', Hyderabad: 'Telangana',
+}
+
 export function Details({ me }: { me: J }) {
   const list = useGet('/addresses'), a = useAct()
   const [editing, setEditing] = useState<J>(null), [removing, setRemoving] = useState('')
@@ -13,6 +18,7 @@ export function Details({ me }: { me: J }) {
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const body: J = Object.fromEntries(new FormData(e.currentTarget))
+    body.state = CITY_STATE[body.city]
     body.is_default = !all.length || !!editing.is_default || body.is_default === 'on'
     // Stored map coordinates no longer apply once the place changes.
     if (editing.id && (body.city !== editing.city || body.postal_code !== editing.postal_code))
@@ -79,7 +85,6 @@ export function Details({ me }: { me: J }) {
           <option value="" disabled>Select a city</option>
           {CITIES.map(c => <option key={c}>{c}</option>)}
         </select></label>
-        {field('state', 'State', { required: true, maxLength: 100 })}
         {field('postal_code', 'PIN code', { required: true, inputMode: 'numeric', pattern: '[1-9][0-9]{5}', title: '6-digit PIN code' })}
         {field('delivery_instructions', 'Delivery instructions (optional)', { maxLength: 500 })}
         {all.length > 0 && !editing.is_default && <label className="ad-check"><input type="checkbox" name="is_default" />Make this my default address</label>}

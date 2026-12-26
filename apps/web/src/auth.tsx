@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api, token } from './api'
+import { CITY_STATE } from './addresses'
 import './auth.css'
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Pune', 'Chennai', 'Hyderabad']
@@ -102,7 +103,7 @@ export function AuthPage() {
           phone_number: value('phone'),
           address_line_1: value('address'),
           city,
-          state: value('state'),
+          state: CITY_STATE[city],
           postal_code: value('pin'),
           is_default: true,
         }
@@ -182,7 +183,6 @@ export function AuthPage() {
           <label>Phone<input name="phone" type="tel" autoComplete="tel" required pattern="\+?[0-9 \-]{7,20}" /></label>
           <label>Address<input name="address" autoComplete="street-address" required maxLength={200} /></label>
           <label>City<select name="city" defaultValue={CITIES[0]}>{CITIES.map(city => <option key={city}>{city}</option>)}</select></label>
-          <label>State<input name="state" autoComplete="address-level1" required maxLength={100} /></label>
           <label>PIN code<input name="pin" autoComplete="postal-code" required minLength={3} maxLength={12} /></label>
         </div>
       </>}

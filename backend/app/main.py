@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -76,10 +76,19 @@ def create_app() -> FastAPI:
                             "default-src 'self'; style-src 'self' https://fonts.googleapis.com; "
                             "font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'"})
 
+    @app.get("/mcp", include_in_schema=False)
+    def mcp_get_not_allowed() -> Response:
+        return Response(status_code=405, headers={"Allow": "POST"})
+
+    @app.api_route("/mcp/{rest:path}", methods=["GET", "POST"], include_in_schema=False)
+    def no_mcp_subpath(rest: str) -> None:
+        raise HTTPException(404)
+
     @app.get("/{path:path}", include_in_schema=False)
     async def static_or_spa(path: str):
-        file_path = web / path
-        if file_path.is_file() and not file_path.is_dir():
+        root = web.resolve()
+        file_path = (root / path).resolve()
+        if file_path.is_relative_to(root) and file_path.is_file():
             return FileResponse(file_path)
         return FileResponse(web / "index.html", headers={"Content-Security-Policy":
                             "default-src 'self'; style-src 'self' https://fonts.googleapis.com; "

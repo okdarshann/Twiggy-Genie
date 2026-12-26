@@ -6,6 +6,8 @@ These are agent-only tools, so the public MCP server keeps exactly its eight too
 from types import SimpleNamespace
 from urllib.parse import quote, urljoin
 
+from app.services.safety import normalize_allergen
+
 TEXT = {"type": "string", "maxLength": 500}
 MONEY = {"type": "number", "exclusiveMinimum": 0}
 ADDRESS = {name: TEXT for name in (
@@ -53,6 +55,34 @@ WORDS = {
 }
 
 
+STRICTNESS = {"nonveg": 0, "eggetarian": 1, "veg": 2, "jain": 3}
+
+
+def only_tightens(current: dict[str, object], change: dict[str, object]) -> bool:
+    """Chat may add restrictions. Relaxing them is done on the account page."""
+    if "allergens" in change:
+        def names(values: object) -> set[str] | None:
+            if not isinstance(values, list) or any(not isinstance(value, str) for value in values):
+                return None
+            return {name for value in values for name in normalize_allergen(value)}
+
+        current_names = names(current.get("allergens", []))
+        requested_names = names(change["allergens"])
+        if (current_names is None or requested_names is None
+                or not current_names <= requested_names):
+            return False
+    if "diet" in change:
+        requested_diet = change["diet"]
+        current_diet = current.get("diet")
+        if current_diet is None:
+            return isinstance(requested_diet, str) and requested_diet in STRICTNESS
+        if (not isinstance(current_diet, str) or not isinstance(requested_diet, str)
+                or current_diet not in STRICTNESS or requested_diet not in STRICTNESS):
+            return False
+        return STRICTNESS[requested_diet] >= STRICTNESS[current_diet]
+    return True
+
+
 def allowed(name: str, history: list[dict], message: str) -> bool:
     said = [m.get("content") or "" for m in history if m.get("role") == "user"]
     recent = " ".join([*said[-3:], message]).lower()
@@ -81,6 +111,12 @@ async def run_account_tool(http, mcp_url: str, name: str, args: dict) -> tuple[d
         path = "addresses/" + quote(body.pop("address_id"), safe="")
         method = "PATCH" if name == "update_address" else "DELETE"
         body = body if name == "update_address" else None
+    if name == "update_profile":
+        current = await http.get(urljoin(mcp_url, "/api/profile"))
+        current.raise_for_status()
+        if not only_tightens(current.json(), body):
+            return {"error": {"code": "REJECTED", "message":
+                    "Remove allergies or relax your diet on the account page"}}, True
     response = await http.request(method, urljoin(mcp_url, "/api/" + path), json=body)
     data = response.json() if response.content else {}
     if response.is_success:

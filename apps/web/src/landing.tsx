@@ -98,6 +98,17 @@ export function Landing() {
           </p>
         </div>
 
+        <Link to="/genie" className="lp-voice">
+          <span aria-hidden="true">🎙️</span>
+          <span><b>Just tell Genie. Genie places your order.</b> Speak your craving, hear the total, say “yes”.</span>
+          <em>
+            Try voice
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </em>
+        </Link>
+
         <form className="lp-search lp-home-search" onSubmit={search}>
           <CityPicker value={city} onChange={setCity} />
 
@@ -129,7 +140,7 @@ export function Landing() {
             <span className="lp-home-card-arrow" aria-hidden="true">→</span>
           </Link>
 
-          <div className="lp-home-card lp-card-grocery">
+          <Link to="/genie" className="lp-home-card lp-card-grocery">
             <div className="lp-home-card-content">
               <h2>GROCERIES</h2>
               <p>FRESH EVERYDAY ESSENTIALS</p>
@@ -137,7 +148,7 @@ export function Landing() {
             </div>
             <div className="lp-home-card-image" style={img('grocery')} aria-hidden="true" />
             <span className="lp-home-card-arrow" aria-hidden="true">→</span>
-          </div>
+          </Link>
 
           <Link to="/genie" className="lp-home-card lp-card-dineout">
             <div className="lp-home-card-content">

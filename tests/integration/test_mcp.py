@@ -135,6 +135,14 @@ def test_path_is_exact_and_rest_still_works(mcp):
     assert httpx.get(f"{mcp.url}/api/cart", headers=auth).status_code == 200
 
 
+def test_static_fallback_does_not_serve_files_outside_web_root(mcp):
+    response = httpx.get(
+        f"{mcp.url}/%2e%2e/%2e%2e/%2e%2e/backend/app/main.py")
+
+    assert response.status_code == 200
+    assert "def create_app" not in response.text
+
+
 # Authentication and transport protection
 
 def test_authentication_failures_are_401(mcp, session):

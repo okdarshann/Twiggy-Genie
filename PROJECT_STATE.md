@@ -9,13 +9,28 @@ Python 3.12, FastAPI, PostgreSQL, SQLAlchemy 2.x, Alembic, Pydantic v2, pydantic
 official MCP Python SDK (Streamable HTTP), React 18 and Vite. The web client is in `apps/web`.
 
 ## Current phase
-Phase 7 (streaming chat, demo accounts, docs, evals, and spoken replies) is implemented. The additive
+Phase 7 (streaming chat, demo accounts, docs, evals, and spoken replies) is implemented. Genie now
+supports hands-free browser voice turns where speech recognition is available: it shows interim
+transcripts, submits each pause through the existing streamed chat, reads replies and order previews
+aloud, then listens again. It announces the extra confirmation required for high-value orders and
+shows Listening, Thinking, and Speaking states. English, Hindi, and Hinglish are supported with a
+persisted language switch, and close dish-name transcription errors are corrected against names
+already shown in chat. Speech prefers a lower-pitched matching system voice when available. The
+microphone is hidden where recognition is absent. The additive
 NDJSON chat and confirm endpoints stream provider text deltas plus safe tool name/status events; the
 existing JSON endpoints remain available. The web trace hides tool arguments and confirmation IDs.
 Demo accounts seed idempotently from three password environment variables. The architecture guide
 is now at the repository root, and the README documents setup, demo logins, MCP, safety, eval results,
-and AI usage. Browser speech synthesis has a chat on/off toggle. Latest verification: 248 tests
-passed on PostgreSQL 16 and the web production build passed. The agent now has bounded transient
+and AI usage. Latest frontend verification: `cd apps/web && npm run build` passed, including the
+TypeScript check and Vite production build. A local browser preview confirmed the microphone's
+rainbow ring and the landing CTA's animated SVG arrow. Browser-mocked checks confirmed chikki/
+chicken correction, bilingual summaries, and switching to Hindi while listening. Real microphone
+and iPhone Safari behavior need manual validation. The requested
+current `uv run pytest` attempt could not connect to `localhost:5432/twiggy_test` (92 passed, 164
+setup errors and 1 failure); the previously recorded 257-test PostgreSQL 16 run predates this change.
+Static asset serving is constrained to
+the built web root; Genie cannot loosen saved diet/allergen restrictions through profile tools, and
+completed tool calls are visible in chat. The agent now has bounded transient
 provider retries, backoff, fallback, and streaming retry protection after visible output. The spaced
 25-intent rerun scored 13/25 (52%) raw and 18/25 (72%) after five explicitly marked scoring
 reclassifications; no reply surfaced a model-unavailable error. Full replies and prior results are in

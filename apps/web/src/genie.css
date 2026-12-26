@@ -126,3 +126,38 @@
 .gnx-trace span { text-transform: capitalize; }
 .gnx .gnx-box button.gnx-voice{width:auto;padding:0 10px;border-radius:18px;background:none;color:var(--dim);font-size:11px;white-space:nowrap;cursor:pointer}
 .gnx .gnx-box button.gnx-voice.on{background:rgba(228,98,31,.18);color:#ffb487}
+.gnx-voice-state{flex:none;color:#ffb487;font-size:12px;white-space:nowrap}
+.gnx-trace{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0 0 8px;padding:0;font-size:12px}
+.gnx-trace li{border:1px solid #e9e8e2;border-radius:99px;padding:2px 10px;color:#6b6b63}
+
+/* Voice assistant */
+.gnx-hint{display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:12px 14px;border:1px solid var(--accent);border-radius:14px;background:rgba(228,98,31,.12);text-align:left;font-size:13px}
+.gnx-hint div{display:grid;gap:2px;flex:1}
+.gnx-hint span{color:var(--dim)}
+.gnx-hint button{border:0;background:none;padding:6px 8px;cursor:pointer}
+.gnx .gnx-hint button.go{background:var(--accent);color:#fff;border-radius:999px;padding:8px 14px;font-weight:700;white-space:nowrap}
+.gnx-voicebar{display:flex;align-items:center;gap:4px;margin-bottom:10px;padding:8px 14px;border-radius:999px;background:var(--box);font-size:13px}
+.gnx-voicebar i{width:3px;height:6px;border-radius:2px;background:var(--accent)}
+.gnx-voicebar.listening i,.gnx-voicebar.speaking i{animation:gnx-wave .9s ease-in-out infinite}
+.gnx-voicebar i:nth-child(2){animation-delay:.15s}
+.gnx-voicebar i:nth-child(3){animation-delay:.3s}
+.gnx-voicebar i:nth-child(4){animation-delay:.45s}
+.gnx-voicebar span{flex:1;margin-left:8px;text-align:left}
+.gnx-voicebar button{border:1px solid var(--line);border-radius:999px;background:none;padding:4px 12px;cursor:pointer}
+.gnx .gnx-box button.gnx-mic.glow{color:#fff;background:var(--accent);animation:gnx-listen 1.4s ease-out infinite}
+@keyframes gnx-wave{50%{height:18px}}
+@media(prefers-reduced-motion:reduce){.gnx-voicebar i,.gnx .gnx-box button.gnx-mic.glow{animation:none}}
+
+/* Sparkling rainbow ring around the mic */
+.gnx-ring{position:relative;display:grid;flex:none}
+.gnx-ring::before{content:"";position:absolute;inset:-4px;border-radius:50%;pointer-events:none;
+  background:conic-gradient(#ff004c,#ff8a00,#ffe600,#2bff88,#00d4ff,#7a5cff,#ff00c8,#ff004c);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
+  mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
+  animation:gnx-spin 2.5s linear infinite}
+.gnx-ring::after,.gnx-ring>i::after{content:"✦";position:absolute;z-index:1;font-style:normal;line-height:1;pointer-events:none;animation:gnx-twinkle 1.6s ease-in-out infinite}
+.gnx-ring::after{top:-11px;right:-8px;font-size:13px;color:#ffe600}
+.gnx-ring>i::after{bottom:-9px;left:-8px;font-size:10px;color:#7ae7ff;animation-delay:.8s}
+@keyframes gnx-spin{to{transform:rotate(360deg)}}
+@keyframes gnx-twinkle{0%,100%{opacity:.15;transform:scale(.5)}50%{opacity:1;transform:scale(1.1) rotate(45deg)}}
+@media(prefers-reduced-motion:reduce){.gnx-ring::before,.gnx-ring::after,.gnx-ring>i::after{animation:none}}

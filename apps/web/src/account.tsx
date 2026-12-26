@@ -147,15 +147,6 @@ function Orders() {
         {o.can_cancel && (
           <>
             <footer>
-              {o.history && o.history.length > 0 && (
-                <details className="ord-log">
-                  <summary>Order timeline</summary>
-                  <ul>
-                    {o.history.map((h: J, n: number) =>
-                      <li key={n}><span>{STAGES.find(([key]) => key === h.to_status)?.[1] ?? 'Cancelled'}</span><time dateTime={h.occurred_at}>{stamp(h.occurred_at)}</time></li>)}
-                  </ul>
-                </details>
-              )}
               {confirmId === o.order_id ? <>
                 <span>Cancel this order?</span>
                 <button type="button" onClick={() => setConfirmId("")}>Keep order</button>

@@ -4,17 +4,17 @@
   "restaurants": {
     "read": 120,
     "failed": 0,
-    "inserts": 120,
+    "inserts": 0,
     "updates": 0,
-    "unchanged": 0,
+    "unchanged": 120,
     "not_in_source": 0
   },
   "dishes": {
     "read": 3000,
     "failed": 0,
-    "inserts": 3000,
+    "inserts": 0,
     "updates": 0,
-    "unchanged": 0,
+    "unchanged": 3000,
     "not_in_source": 0
   },
   "orphan_dishes": 0,

@@ -4,18 +4,14 @@ import { api, apiStream, useGet, useAct, J, token } from './api'
 import { GenieOrb } from './GenieOrb'
 import { photo } from './food'
 import { Basket } from './basket'
+import { useVoice } from './voice'
+import { fixDish, spokenReply } from './speech'
 import './genie.css'
 
 const IDEAS = ['Spicy veg food under ₹300', 'Show me biryani places', 'Jain food without onion or garlic']
 const isPhone = () => matchMedia('(max-width: 760px)').matches
-// Voice input uses the browser's speech recognition; not every browser has it.
-const Speech = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-const MIC_ERRORS: Record<string, string> = {
-  'not-allowed': 'Microphone access is blocked. Allow it in your browser settings and try again.',
-  'audio-capture': 'No microphone was found.',
-  'no-speech': 'I did not hear anything. Tap the mic and try again.',
-  network: 'Voice input needs an internet connection and a supported browser.',
-}
+const YES_SOUNDS = /^(yeah|yep|yup|haan|haan ji|ha ji|yes yes|place it|हां|हाँ|हां जी|हाँ जी)$/i
+const NO_SOUNDS = /^(nahi|nahin|mat karo|नहीं|नही|मत करो)$/i
 
 // Formats bold text and bullets, and highlights prices and delivery times.
 const HIGHLIGHT = /(\*\*.+?\*\*|₹\s?\d[\d,]*(?:\.\d+)?|≈?\d+\s?min(?:utes|s)?\b)/g
@@ -74,84 +70,91 @@ export function Genie() {
   const [cid, setCid] = useState<string | null>(null), [msgs, setMsgs] = useState<J[]>([])
   const [pending, setPending] = useState<J>(), [text, setText] = useState(query.get('q') || '')
   const [open, setOpen] = useState(() => !isPhone())
-  const [speechEnabled] = useState(false)
+  const [thinking, setThinking] = useState(false)
+  const cidRef = useRef(cid)
+  useEffect(() => { cidRef.current = cid }, [cid])
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [msgs, pending, a.busy])
-  useEffect(() => () => window.speechSynthesis?.cancel(), [])
-  const speak = (value: string) => {
-    if (!speechEnabled || !('speechSynthesis' in window) || !value.trim()) return
-    window.speechSynthesis.cancel()
-    window.speechSynthesis.speak(new SpeechSynthesisUtterance(value))
-  }
-
-  const [listening, setListening] = useState(false), [micError, setMicError] = useState('')
-  const mic = useRef<any>(null)
-  const stopMic = () => { mic.current?.abort(); mic.current = null; setListening(false) }
-  useEffect(() => () => mic.current?.abort(), [])
-  const toggleMic = () => {
-    if (listening) { mic.current?.stop(); return }  // stop() keeps the last words
-    const rec = new Speech(), before = text.trim()
-    rec.lang = 'en-IN'
-    rec.interimResults = true
-    rec.onresult = (e: any) => {
-      if (mic.current !== rec) return
-      const heard = Array.from(e.results, (r: any) => r[0].transcript).join('')
-      setText([before, heard.trim()].filter(Boolean).join(' ').slice(0, 2000))
-    }
-    rec.onerror = (e: any) => {
-      if (mic.current === rec && e.error !== 'aborted') setMicError(MIC_ERRORS[e.error] ?? 'Voice input failed. Please try again.')
-    }
-    rec.onend = () => { if (mic.current === rec) { mic.current = null; setListening(false) } }
-    setMicError('')
-    try { rec.start(); mic.current = rec; setListening(true) }
-    catch { setMicError('Voice input could not start. Please try again.') }
-  }
+  // Voice ordering. A confirmation still has to be a spoken "yes" or the button.
+  const voice = useVoice(
+    said => {
+      const short = said.replace(/[.!।]/g, '').trim()
+      const shown: string[] = msgs.flatMap(m => (m.data ?? [])
+        .flatMap((call: J) => call.result?.dishes?.map((dish: J) => dish.name) ?? []))
+      const words = pending && YES_SOUNDS.test(short) ? 'yes'
+        : pending && NO_SOUNDS.test(short) ? 'no' : fixDish(said, shown)
+      setText(''); say(words)
+    },
+    setText,
+  )
+  const [hint, setHint] = useState(() => !localStorage.getItem('tg_voice_seen'))
+  const dismissHint = () => { localStorage.setItem('tg_voice_seen', '1'); setHint(false) }
+  const startVoice = () => { dismissHint(); voice.toggle() }
+  const stopMic = () => { voice.stop(); voice.clearError() }
 
   const send = (path: string, body: J, said: string) => a.run(async () => {
-    setMsgs(m => [...m, { role: 'user', message: said }]); setPending(undefined)
-    if (path === '/agent/chat' || path === '/agent/confirm') {
-      setMsgs(m => [...m, { role: 'assistant', message: '', data: [], trace: [] }])
-      let completed: J | undefined
-      let spokenText = ''
-      const streamPath = path === '/agent/chat' ? '/agent/chat/stream' : '/agent/confirm/stream'
-      await apiStream(streamPath, body, event => {
-        if (event.type === 'tool') setMsgs(m => m.map((item, i) => i === m.length - 1
-          ? { ...item, trace: [...(item.trace || []), event] } : item))
-        if (event.type === 'text') {
-          spokenText += event.text
-          setMsgs(m => m.map((item, i) => i === m.length - 1
-            ? { ...item, message: item.message + event.text } : item))
-        }
-        if (event.type === 'replace') {
-          spokenText = event.text
-          setMsgs(m => m.map((item, i) => i === m.length - 1
-            ? { ...item, message: event.text } : item))
-        }
-        if (event.type === 'done') completed = event
-      })
-      if (!completed) throw Error('Chat stream ended before completion')
-      setCid(completed.conversation_id); setPending(completed.pending)
-      speak(spokenText)
-      setMsgs(m => m.map((item, i) => i === m.length - 1
-        ? { ...item, data: completed!.data || [], status: completed!.status } : item))
-      await list.load(); await cart.load()
-      return
+    setThinking(true)
+    voice.hold()
+    try {
+      setMsgs(m => [...m, { role: 'user', message: said }]); setPending(undefined)
+      if (path === '/agent/chat' || path === '/agent/confirm') {
+        setMsgs(m => [...m, { role: 'assistant', message: '', data: [], trace: [] }])
+        let completed: J | undefined
+        let spokenText = ''
+        const streamPath = path === '/agent/chat' ? '/agent/chat/stream' : '/agent/confirm/stream'
+        await apiStream(streamPath, body, event => {
+          if (event.type === 'tool') setMsgs(m => m.map((item, i) => i === m.length - 1
+            ? { ...item, trace: [...(item.trace || []), event] } : item))
+          if (event.type === 'text') {
+            spokenText += event.text
+            setMsgs(m => m.map((item, i) => i === m.length - 1
+              ? { ...item, message: item.message + event.text } : item))
+          }
+          if (event.type === 'replace') {
+            spokenText = event.text
+            setMsgs(m => m.map((item, i) => i === m.length - 1
+              ? { ...item, message: event.text } : item))
+          }
+          if (event.type === 'done') completed = event
+        })
+        if (!completed) throw Error('Chat stream ended before completion')
+        setCid(completed.conversation_id); cidRef.current = completed.conversation_id; setPending(completed.pending)
+        const bill = billOf(completed.data)
+        const items = bill?.order.items.map((i: J) => `${i.quantity} ${i.name}`).join(', ')
+        const hindi = voice.lang === 'hi-IN'
+        const dishes = (completed.data ?? []).flatMap((call: J) => call.result?.dishes ?? [])
+        voice.speak(!bill ? spokenReply(spokenText, dishes, voice.lang)
+          : bill.placed ? (hindi ? `आपका ऑर्डर हो गया। कुल ${bill.order.total} रुपये।`
+            : `Done! Your order is placed. Total ${bill.order.total} rupees.`)
+          : hindi ? `${bill.order.high_value_approval_required ? 'यह बड़ा ऑर्डर है, इसलिए मैं दो बार पूछूँगा। ' : ''}${items}। कुल ${bill.order.total} रुपये, लगभग ${bill.order.eta_minutes} मिनट में। ऑर्डर करने के लिए हाँ बोलिए।`
+          : `Okay, ${items} from ${bill.order.restaurant.name}. That is ${bill.order.total} rupees, in about ${bill.order.eta_minutes} minutes. ` +
+            `${bill.order.high_value_approval_required ? 'It is a big order, so I will ask twice. ' : ''}Shall I place it? Say yes.`)
+        setMsgs(m => m.map((item, i) => i === m.length - 1
+          ? { ...item, data: completed!.data || [], status: completed!.status } : item))
+        await list.load(); await cart.load()
+        return
+      }
+      const r = await api(path, 'POST', body)
+      setCid(r.conversation_id); cidRef.current = r.conversation_id
+      setPending(r.pending)
+      setMsgs(m => [...m, { role: 'assistant', ...r }])
+      voice.speak(r.message)
+      await list.load()
+      await cart.load()
+    } catch (error) {
+      stopMic()
+      throw error
+    } finally {
+      setThinking(false)
     }
-    const r = await api(path, 'POST', body)
-    setCid(r.conversation_id)
-    setPending(r.pending)
-    setMsgs(m => [...m, { role: 'assistant', ...r }])
-    speak(r.message)
-    await list.load()
-    await cart.load()
   })
 
-  const say = (said: string) => send('/agent/chat', { conversation_id: cid, message: said }, said)
+  const say = (said: string) => send('/agent/chat', { conversation_id: cidRef.current, message: said }, said)
   const closeOnPhone = () => { if (isPhone()) setOpen(false) }
-  const newChat = () => { stopMic(); setMicError(''); setCid(null); setMsgs([]); setPending(undefined); setText(''); closeOnPhone() }
+  const newChat = () => { stopMic(); setCid(null); cidRef.current = null; setMsgs([]); setPending(undefined); setText(''); closeOnPhone() }
   const show = (id: string) => {
-    stopMic(); setMicError('')
-    setCid(id); setMsgs([]); setPending(undefined); closeOnPhone()
+    stopMic()
+    setCid(id); cidRef.current = id; setMsgs([]); setPending(undefined); closeOnPhone()
     a.run(async () => { const h = await api('/agent/conversations/' + id); setMsgs(h.messages); setPending(h.pending) })
   }
 
@@ -176,14 +179,14 @@ export function Genie() {
     e?.preventDefault()
     if (!text.trim() || a.busy) return
     stopMic()
-    send('/agent/chat', { conversation_id: cid, message: text }, text)
+    send('/agent/chat', { conversation_id: cidRef.current, message: text }, text)
     setText('')
   }
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() }
   }
 
-  const empty = msgs.length === 0 && !a.busy && !cid
+  const empty = msgs.length === 0 && !thinking && !cid
   const last = billOf(msgs[msgs.length - 1]?.data)
   const addMore = () => say(last ? `Show me the menu of ${last.order.restaurant.name} so I can add more items`
     : 'Show me the menu again so I can add more items')
@@ -219,7 +222,7 @@ export function Genie() {
       <div className="gnx-user">
         <i>{me.data?.display_name?.[0] ?? 'G'}</i>
         <span className="gnx-account-name">{me.data?.display_name ?? 'Account'}</span>
-        <button type="button" className="gnx-item gnx-signout" onClick={() => token.clear()}>Sign out</button>
+        <button type="button" className="gnx-item gnx-signout" onClick={() => { stopMic(); token.clear() }}>Sign out</button>
         {me.error && <small className="gnx-account-error" role="alert">{me.error}</small>}
       </div>
     </aside>}
@@ -227,6 +230,10 @@ export function Genie() {
     <main className={empty ? 'gnx-main empty' : 'gnx-main'}>
       {empty ? <h1><GenieOrb /> What shall we eat?</h1> : <div className="gnx-thread"><div className="gnx-col">
         {msgs.map((m, n) => <div key={n} className={'gnx-msg ' + m.role}>
+          {m.trace?.length > 0 && <ul className="gnx-trace" aria-label="Tools used">
+            {m.trace.filter((t: J) => t.status !== 'running').map((t: J, k: number) =>
+              <li key={k}>{t.status === 'failed' ? '✗' : '✓'} {t.name.replaceAll('_', ' ')}</li>)}
+          </ul>}
           {billOf(m.data) ? <Bill {...billOf(m.data)!} />
             : <p>{m.role === 'user' ? m.message : rich(m.message)}</p>}
           {m.data?.map((c: J, k: number) => <div className="gnx-cards" key={k}>
@@ -243,7 +250,7 @@ export function Genie() {
               </button>)}
           </div>)}
         </div>)}
-        {a.busy && !(msgs[msgs.length - 1]?.role === 'assistant' && msgs[msgs.length - 1]?.message) && <Thinking />}
+        {thinking && !(msgs[msgs.length - 1]?.role === 'assistant' && msgs[msgs.length - 1]?.message) && <Thinking />}
         {pending && !a.busy && <div className="gnx-confirm">
           <span>{pending.high_value ? 'High-value order: you will be asked to confirm twice.' : 'Add something else, or pay cash when it arrives.'}</span>
           <div>
@@ -260,15 +267,32 @@ export function Genie() {
 
       <div className="gnx-dock gnx-col">
         {a.error && <p role="alert" className="gnx-error">{a.error}</p>}
-        {micError && <p role="alert" className="gnx-error">{micError}</p>}
+        {voice.error && <p role="alert" className="gnx-error">{voice.error}</p>}
+        {voice.supported && hint && voice.state === 'off' && <div className="gnx-hint" role="note">
+          <div>
+            <b>✨ Try the Genie Speech Assistant</b>
+            <span>Just tell Genie what you want. It finds it, reads your total, and orders when you say “yes”.</span>
+          </div>
+          <button type="button" className="go" onClick={startVoice}>Try voice</button>
+          <button type="button" aria-label="Dismiss" onClick={dismissHint}>✕</button>
+        </div>}
+        {voice.state !== 'off' && <div className={'gnx-voicebar ' + voice.state} role="status">
+          <i /><i /><i /><i />
+          <span>{voice.state === 'listening' ? (pending ? 'Say “yes” to order, or “no”' : 'Listening…')
+            : voice.state === 'thinking' ? 'Genie is working on it…' : 'Genie is speaking. Tap the mic to interrupt'}</span>
+          <button type="button" onClick={voice.switchLang} title="Switch voice language">{voice.lang === 'en-IN' ? 'English' : 'हिन्दी'}</button>
+          <button type="button" onClick={stopMic}>End</button>
+        </div>}
         <form className="gnx-box" onSubmit={submit}>
-          <textarea aria-label="Message" rows={1} maxLength={2000} value={text} placeholder={listening ? 'Listening…' : 'How can I help you today?'} onChange={e => { stopMic(); setText(e.target.value) }} onKeyDown={onKey} />
-          {Speech && <button type="button" className={listening ? 'gnx-mic on' : 'gnx-mic'} onClick={toggleMic}
-            aria-label={listening ? 'Stop voice input' : 'Start voice input'} title={listening ? 'Stop' : 'Speak'} aria-pressed={listening}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-            </svg>
-          </button>}
+          <textarea aria-label="Message" rows={1} maxLength={2000} value={text} placeholder={voice.state === 'listening' ? 'Listening…' : 'Tell Genie what you are craving'} onChange={e => { stopMic(); setText(e.target.value) }} onKeyDown={onKey} />
+          {voice.supported && <span className="gnx-ring"><i />
+            <button type="button" className={'gnx-mic' + (voice.state === 'listening' ? ' on' : hint ? ' glow' : '')}
+              onClick={startVoice} aria-label={voice.state === 'off' ? 'Start voice ordering' : voice.state === 'speaking' ? 'Interrupt and speak' : 'Stop voice ordering'} title="Voice ordering">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+              </svg>
+            </button>
+          </span>}
           <button aria-label="Send message" disabled={a.busy || !text.trim()}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
           </button>

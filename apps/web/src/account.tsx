@@ -95,6 +95,9 @@ function Profile() {
   </div>
 }
 
+const stamp = (value: string) =>
+  new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'medium' })
+
 function Orders() {
   const [page, setPage] = useState(1)
   const { data, error, load } = useGet(`/orders?page=${page}&page_size=10`), a = useAct()
@@ -124,7 +127,7 @@ function Orders() {
         <header>
           <div>
             <h2>{o.restaurant.name}</h2>
-            <p>{new Date(o.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} · #{o.order_id.slice(0, 8)}</p>
+            <p>Ordered on {stamp(o.created_at)} · #{o.order_id.slice(0, 8)}</p>
           </div>
           <span className={`ord-badge ${o.status.toLowerCase()}`}>{STAGES[step]?.[1] ?? 'Cancelled'}</span>
         </header>
@@ -141,15 +144,28 @@ function Orders() {
           <li className="total"><span>Total</span><span>₹{o.total}</span></li>
         </ul>
 
-        {o.can_cancel && <footer>
-          {confirmId === o.order_id ? <>
-            <span>Cancel this order?</span>
-            <button type="button" onClick={() => setConfirmId('')}>Keep order</button>
-            <button type="button" className="danger" disabled={a.busy} onClick={() => cancel(o.order_id)}>
-              {a.busy ? 'Cancelling…' : 'Yes, cancel'}
-            </button>
-          </> : <button type="button" onClick={() => setConfirmId(o.order_id)}>Cancel order</button>}
-        </footer>}
+        {o.can_cancel && (
+          <>
+            <footer>
+              {o.history && o.history.length > 0 && (
+                <details className="ord-log">
+                  <summary>Order timeline</summary>
+                  <ul>
+                    {o.history.map((h: J, n: number) =>
+                      <li key={n}><span>{STAGES.find(([key]) => key === h.to_status)?.[1] ?? 'Cancelled'}</span><time dateTime={h.occurred_at}>{stamp(h.occurred_at)}</time></li>)}
+                  </ul>
+                </details>
+              )}
+              {confirmId === o.order_id ? <>
+                <span>Cancel this order?</span>
+                <button type="button" onClick={() => setConfirmId("")}>Keep order</button>
+                <button type="button" className="danger" disabled={a.busy} onClick={() => cancel(o.order_id)}>
+                  {a.busy ? 'Cancelling…' : 'Yes, cancel'}
+                </button>
+              </> : <button type="button" onClick={() => setConfirmId(o.order_id)}>Cancel order</button>}
+            </footer>
+          </>
+        )}
       </article>
     })}
 

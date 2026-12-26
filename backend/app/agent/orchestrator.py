@@ -45,6 +45,7 @@ Use the profile city without asking unless the user names another one.
 When the user picks a dish, add quantity 1 (unless they say otherwise), then call preview_order.
 Reply in short lines. Use **bold** only for restaurant and dish names, "- " for lists, and no
 headings or tables; the app shows dish cards.
+Keep tool use minimal: search restaurants once, open only one menu, then answer. Do not repeat a search unless it returned nothing suitable.
 User profile: """
 HIDDEN = {"place_order"}  # Only the confirmation gate below may call it.
 UNSAFE_TO_REPEAT = {"add_to_cart", "cancel_order", "add_address"}

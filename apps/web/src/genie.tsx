@@ -6,7 +6,7 @@ import { photo } from './food'
 import { Basket } from './basket'
 import './genie.css'
 
-const IDEAS = ['Spicy veg food under ₹300', 'Show me the best pizza', 'Jain food without onion or garlic']
+const IDEAS = ['Spicy veg food under ₹300', 'Show me biryani places', 'Jain food without onion or garlic']
 const isPhone = () => matchMedia('(max-width: 760px)').matches
 // Voice input uses the browser's speech recognition; not every browser has it.
 const Speech = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
@@ -155,6 +155,23 @@ export function Genie() {
     a.run(async () => { const h = await api('/agent/conversations/' + id); setMsgs(h.messages); setPending(h.pending) })
   }
 
+  const remove = (id: string) => {
+    if (!window.confirm('Delete this chat?')) return
+    a.run(async () => {
+      await api('/agent/conversations/' + id, 'DELETE')
+      if (id === cid) newChat()
+      await list.load()
+    })
+  }
+  const removeAll = () => {
+    if (!window.confirm('Delete all chats? This cannot be undone.')) return
+    a.run(async () => {
+      await api('/agent/conversations', 'DELETE')
+      newChat()
+      await list.load()
+    })
+  }
+
   const submit = (e?: FormEvent) => {
     e?.preventDefault()
     if (!text.trim() || a.busy) return
@@ -191,9 +208,14 @@ export function Genie() {
       <p className="gnx-label">Recent chats</p>
       <div className="gnx-history">
         {list.data?.length ? list.data.map((c: J) =>
-          <button type="button" key={c.conversation_id} className={cid === c.conversation_id ? 'gnx-item active' : 'gnx-item'} onClick={() => show(c.conversation_id)}>{c.title}</button>
+          <div className="gnx-row" key={c.conversation_id}>
+            <button type="button" className={cid === c.conversation_id ? 'gnx-item active' : 'gnx-item'} onClick={() => show(c.conversation_id)}>{c.title}</button>
+            <button type="button" className="gnx-del" disabled={a.busy} onClick={() => remove(c.conversation_id)} aria-label={`Delete chat: ${c.title}`} title="Delete chat"><TrashIcon /></button>
+          </div>
         ) : <small>Your chats will appear here.</small>}
       </div>
+      <Link to="/account?tab=orders" className="gnx-item gnx-link">Order history</Link>
+      {list.data?.length > 0 && <button type="button" className="gnx-item gnx-clear" disabled={a.busy} onClick={removeAll}><TrashIcon /> Delete all chats</button>}
       <div className="gnx-user">
         <i>{me.data?.display_name?.[0] ?? 'G'}</i>
         <span className="gnx-account-name">{me.data?.display_name ?? 'Account'}</span>
@@ -205,9 +227,6 @@ export function Genie() {
     <main className={empty ? 'gnx-main empty' : 'gnx-main'}>
       {empty ? <h1><GenieOrb /> What shall we eat?</h1> : <div className="gnx-thread"><div className="gnx-col">
         {msgs.map((m, n) => <div key={n} className={'gnx-msg ' + m.role}>
-          {m.trace?.length > 0 && <div className="gnx-trace" aria-label="Tool call trace">
-            {m.trace.map((step: J, k: number) => <div key={k}><code>{step.name}</code><span>{step.status}</span></div>)}
-          </div>}
           {billOf(m.data) ? <Bill {...billOf(m.data)!} />
             : <p>{m.role === 'user' ? m.message : rich(m.message)}</p>}
           {m.data?.map((c: J, k: number) => <div className="gnx-cards" key={k}>
@@ -284,6 +303,11 @@ function Thinking() {
       <span className="gnx-dots" aria-hidden="true"><i /><i /><i /></span>
     </span>
   </div>
+}
+
+function TrashIcon() {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" /></svg>
 }
 
 function PanelIcon() {

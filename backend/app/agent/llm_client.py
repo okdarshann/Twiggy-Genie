@@ -132,13 +132,26 @@ class OpenAICompatibleLLM:
                                     emitted = True
                                     content.append(text)
                                     on_text(text)
-                                for part in delta.get("tool_calls", []):
+                                for position, part in enumerate(delta.get("tool_calls", [])):
                                     emitted = True
-                                    index = part["index"]
+                                    part_index = part.get("index")
+                                    if part_index is not None:
+                                        index = part_index
+                                    elif part.get("id"):
+                                        # Gemini omits `index` on streamed tool calls.
+                                        existing = next(
+                                            (i for i, c in calls.items() if c["id"] == part["id"]),
+                                            None)
+                                        index = (existing if existing is not None
+                                                 else max(calls, default=-1) + 1)
+                                    else:
+                                        index = position if not calls else max(calls)
                                     call = calls.setdefault(index, {"id": "", "type": "function",
                                                                      "function": {"name": "", "arguments": ""}})
                                     if part.get("id"):
                                         call["id"] = part["id"]
+                                    if part.get("extra_content"):
+                                        call["extra_content"] = part["extra_content"]
                                     function = part.get("function") or {}
                                     call["function"]["name"] += function.get("name") or ""
                                     call["function"]["arguments"] += function.get("arguments") or ""

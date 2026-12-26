@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.agent.llm_client import AgentSettings, get_agent_settings, get_llm
 from app.agent.orchestrator import run_turn
@@ -230,3 +230,15 @@ def history(conversation_id: uuid.UUID, user: CurrentUser, session: DbSession):
     return {"conversation_id": conversation.id, "pending": _pending_view(conversation.pending),
             "messages": [{"role": m.role, "message": m.content, "data": m.calls or []}
                          for m in _messages(session, conversation.id)]}
+
+
+@router.delete("/conversations", status_code=204)
+def delete_all_conversations(user: CurrentUser, session: DbSession):
+    session.execute(delete(Conversation).where(Conversation.user_id == user.id))
+    session.commit()
+
+
+@router.delete("/conversations/{conversation_id}", status_code=204)
+def delete_conversation(conversation_id: uuid.UUID, user: CurrentUser, session: DbSession):
+    session.delete(_owned(session, user, conversation_id))
+    session.commit()

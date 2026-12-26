@@ -106,3 +106,57 @@ def test_streaming_falls_back_before_emitting_and_never_retries_after_delta(monk
                      "https://primary.example/v1/chat/completions",
                      "https://fallback.example/v1/chat/completions"]
 
+
+def test_streaming_handles_tool_calls_without_index(monkeypatch):
+    class Stream:
+        def __init__(self, status, lines=()):
+            self.response = httpx2.Response(status, request=httpx2.Request("POST", "https://x"))
+            self.lines = lines
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return None
+
+        def raise_for_status(self):
+            self.response.raise_for_status()
+
+        def iter_lines(self):
+            yield from self.lines
+
+    def stream(method, url, **kwargs):
+        if url.startswith("https://primary"):
+            return Stream(429)
+        chunks = [
+            "data: " + json.dumps({"choices": [{"delta": {"tool_calls": [{
+                "id": "call_1", "type": "function",
+                "extra_content": {"google": {"thought_signature": "sig_1"}},
+                "function": {"name": "search_restaurants", "arguments": '{"city":"Pune"}'},
+            }]}}]}),
+            "data: " + json.dumps({"choices": [{"delta": {"tool_calls": [{
+                "id": "call_2", "type": "function",
+                "function": {"name": "get_menu", "arguments": '{"restaurant_id":"R001"}'},
+            }]}}]}),
+            "data: [DONE]",
+        ]
+        return Stream(200, chunks)
+
+    monkeypatch.setattr(llm_client.httpx2, "stream", stream)
+    monkeypatch.setattr(llm_client.time, "sleep", lambda _: None)
+    result = OpenAICompatibleLLM(configured_settings()).complete_streaming([], [], lambda _: None)
+    assert result["content"] == ""
+    assert result["tool_calls"] == [
+        {
+            "id": "call_1",
+            "type": "function",
+            "extra_content": {"google": {"thought_signature": "sig_1"}},
+            "function": {"name": "search_restaurants", "arguments": '{"city":"Pune"}'},
+        },
+        {
+            "id": "call_2",
+            "type": "function",
+            "function": {"name": "get_menu", "arguments": '{"restaurant_id":"R001"}'},
+        },
+    ]
+

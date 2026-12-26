@@ -96,6 +96,12 @@
 .acc-home:hover{color:#c2410c}
 @media(max-width:480px){.acc-home{display:none}}
 
+/* Order timeline */
+.ord-log{margin-top:12px;font-size:13px}
+.ord-log summary{cursor:pointer}
+.ord-log ul{list-style:none;padding:0;margin:8px 0 0}
+.ord-log li{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
+
 /* Account details and addresses */
 .ad-card{background:#fff;border:1px solid #e9e8e2;border-radius:14px;padding:22px 28px}
 .ad-card h2{margin:0;font:700 17px Manrope,sans-serif}

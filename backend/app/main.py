@@ -75,6 +75,15 @@ def create_app() -> FastAPI:
         return FileResponse(web / "index.html", headers={"Content-Security-Policy":
                             "default-src 'self'; style-src 'self' https://fonts.googleapis.com; "
                             "font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'"})
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def static_or_spa(path: str):
+        file_path = web / path
+        if file_path.is_file() and not file_path.is_dir():
+            return FileResponse(file_path)
+        return FileResponse(web / "index.html", headers={"Content-Security-Policy":
+                            "default-src 'self'; style-src 'self' https://fonts.googleapis.com; "
+                            "font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'"})
     return app
 
 
